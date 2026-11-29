@@ -41,14 +41,15 @@ def nll(logits, labels, t):
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--models", nargs="+", default=["g3_full", "s3_kd_full"])
+    ap.add_argument("--split", default="ffpp_val", help="validation split (fullff_val for full-FF++ runs)")
     args = ap.parse_args()
     for run in resolve_runs(args.models, [42]):
-        pfile = run / "predictions_ffpp_val.csv"
+        pfile = run / f"predictions_{args.split}.csv"
         if pfile.exists() and "logit" in pd.read_csv(pfile, nrows=1).columns:
             pred = pd.read_csv(pfile)
         else:
             model, _ = load_model_from_ckpt(str(run / "best.pth"), torch.device("cuda"))
-            pred = predict(model, REPO_ROOT / "splits/ffpp_val.csv", torch.device("cuda"))
+            pred = predict(model, REPO_ROOT / "splits" / f"{args.split}.csv", torch.device("cuda"))
         logits, labels = pred["logit"].to_numpy(np.float64), pred["label"].to_numpy(np.float64)
         t = fit_temperature(logits, labels)
         out = {"temperature": t, "val_nll_before": nll(logits, labels, 1.0), "val_nll_after": nll(logits, labels, t)}
