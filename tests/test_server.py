@@ -251,3 +251,27 @@ def test_sniff():
     assert S.sniff(b"\x1a\x45\xdf\xa3....") == "video"
     assert S.sniff(b"RIFF\0\0\0\0WEBPVP8 ") == "image"
     assert S.sniff(b"hello world") is None
+
+
+def test_client_id_behind_proxy_uses_rightmost_forwarded_entry(monkeypatch):
+    class Req:
+        def __init__(self, host, headers):
+            self.client = type("C", (), {"host": host})()
+            self.headers = headers
+    monkeypatch.setenv("GRACE_PROXY_HOPS", "1")
+    assert S.client_id(Req("10.0.0.2", {"x-forwarded-for": "1.2.3.4, 203.0.113.5"})) == "203.0.113.5"
+    assert S.client_id(Req("10.0.0.2", {"x-forwarded-for": "203.0.113.5"})) == "203.0.113.5"
+    assert S.client_id(Req("10.0.0.2", {})) == "10.0.0.2"
+
+
+def test_to_display_maps_model_cuts_onto_page_bands():
+    from app.pipeline import band, to_display
+    cuts = (0.58, 0.85)
+    assert abs(to_display(0.58, cuts) - 0.35) < 1e-9 and abs(to_display(0.85, cuts) - 0.65) < 1e-9
+    assert band(to_display(0.57, cuts)) == "Likely real" and band(to_display(0.70, cuts)) == "Inconclusive"
+    assert band(to_display(0.86, cuts)) == "Likely fake"
+    assert to_display(0.0, cuts) == 0.0 and abs(to_display(1.0, cuts) - 1.0) < 1e-9
+    assert to_display(0.42, (0.35, 0.65)) == 0.42  # v1 models: unchanged
+    xs = [i / 100 for i in range(101)]
+    ys = [to_display(x, cuts) for x in xs]
+    assert all(b >= a for a, b in zip(ys, ys[1:]))  # order (and so the AUC) is kept

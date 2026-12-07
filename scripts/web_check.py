@@ -73,7 +73,7 @@ with sync_playwright() as p:
 
     pg.get_by_text("Show technical details").click()
     pg.wait_for_timeout(500)
-    check("tech: summary text", "probability" in pg.locator("#t-summary").inner_text().lower(), pg.locator("#t-summary").inner_text()[:120])
+    check("tech: summary text", "score" in pg.locator("#t-summary").inner_text().lower(), pg.locator("#t-summary").inner_text()[:120])
     n_gal = pg.locator("#t-gallery img").count()
     check("tech: gallery filled", n_gal >= 4, str(n_gal))
     before = pg.locator("#t-gallery img").first.get_attribute("src")

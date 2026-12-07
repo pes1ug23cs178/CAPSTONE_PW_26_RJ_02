@@ -51,14 +51,19 @@ _release = None
 
 
 def release_dir() -> Path:
-    """Folder with the released model files: a Hugging Face model repo when GRACE_MODEL_REPO is set, else ./release."""
+    """Folder with the released model files: a Hugging Face model repo when GRACE_MODEL_REPO is set (its folder
+    GRACE_MODEL_SUBDIR, if set), else ./release."""
     global _release
     if _release is None:
         repo_id = os.environ.get("GRACE_MODEL_REPO")
         if repo_id:
             from huggingface_hub import snapshot_download
+            sub = os.environ.get("GRACE_MODEL_SUBDIR", "").strip("/")
             _release = Path(snapshot_download(repo_id, revision=os.environ.get("GRACE_MODEL_REVISION") or None,
-                                              token=os.environ.get("HF_TOKEN") or None))
+                                              token=os.environ.get("HF_TOKEN") or None,
+                                              allow_patterns=[f"{sub}/*"] if sub else None))
+            if sub:  # e.g. v2_full_ffpp: the full-FF++ release sits in a folder of the model repo
+                _release = _release / sub
         else:
             _release = REPO / "release"
     return _release
@@ -73,6 +78,16 @@ def latest_run(name: str):
 def temperature(run) -> float:
     p = run / "temperature.json" if run else None
     return json.loads(p.read_text())["temperature"] if p and p.exists() else 1.0
+
+
+def released_cuts(stem: str):
+    """Band cuts (likely real below, likely fake from) for a released model, from <stem>_bands.json (see
+    app/pipeline.py to_display); the default 0.35 / 0.65 when the file is absent (v1 release)."""
+    p = release_dir() / f"{stem}_bands.json"
+    if not p.exists():
+        return None
+    b = json.loads(p.read_text())
+    return float(b["likely_real_below"]), float(b["likely_fake_from"])
 
 
 def released_temperature(stem: str) -> float:
@@ -101,6 +116,7 @@ def _load_engine(mode: str):
             run = latest_run("s3_kd_full")
             t = temperature(run) if run else released_temperature("grace_student_s3")
             _engines[mode] = QuickEngine(quick_onnx(), quick_onnx().with_suffix(".json"), t)
+            _engines[mode].cuts = released_cuts("grace_student_s3") or _engines[mode].cuts
             _engines[mode].name = "Quick check (small student model, CPU)"
         else:
             from utils.common import final_teacher_name
@@ -112,6 +128,7 @@ def _load_engine(mode: str):
             else:
                 t = temperature(run)
             e = DeepEngine(run, t)
+            e.cuts = released_cuts("grace_teacher") or e.cuts
             _engines[mode] = e
             _engines[mode].name = f"Careful check (final teacher {name.split('_')[0].upper()}, {e.device.type.upper()})"
     return _engines[mode]
@@ -382,7 +399,7 @@ table{{border-collapse:collapse}} td{{border:1px solid #ccc;padding:4px 8px}}</s
 <h1>Deepfake analysis report</h1>
 <p><b>File:</b> {htmllib.escape(name)}<br><b>SHA-256:</b> {sha256}<br><b>Time:</b> {when}<br>
 <b>Mode / model:</b> {htmllib.escape(eng.name)} ({htmllib.escape(str(eng.version))})</p>
-<h2>Verdict: {a.verdict} (calibrated probability {a.prob:.2f})</h2>
+<h2>Verdict: {a.verdict} (score {a.prob:.2f} on the 0-1 scale of the page)</h2>
 <p>Faces analysed: {len(a.faces)} of {a.n_frames} sampled frames; {a.n_used} front-facing faces used for the verdict.</p>
 {timeline}
 <h3>Most suspicious frames (map: {CONCEPT_LABELS[concept_idx]})</h3>{tops}

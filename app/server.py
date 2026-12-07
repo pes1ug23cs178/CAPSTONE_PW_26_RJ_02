@@ -19,6 +19,7 @@ Many clients: the web layer is async and only queues jobs; model work runs in ap
   GRACE_MODES=Deep,Quick   check types offered (HF CPU Space: Quick)
   GRACE_WORKERS_DEEP=1 GRACE_WORKERS_QUICK=2 GRACE_MAX_WAITING=20 GRACE_MAX_ACTIVE=1 GRACE_PER_10MIN=10
   GRACE_TIMEOUT=180 (s per check)  GRACE_TTL=1800 (s a result is kept)  GRACE_PRELOAD=1  HOST, PORT
+  GRACE_PROXY_HOPS=1   visitor address from X-Forwarded-For (behind the Hugging Face proxy)
 """
 from __future__ import annotations
 
@@ -72,6 +73,12 @@ def client_id(request: Request) -> str:
     """The visitor's IP. Behind the Cloudflare tunnel every request comes from 127.0.0.1, and the real address is
     in CF-Connecting-IP (only trusted for local connections, so it cannot be faked from outside)."""
     host = request.client.host if request.client else "unknown"
+    hops = env_int("GRACE_PROXY_HOPS", 0)
+    if hops:  # behind a known number of proxies (Hugging Face Spaces: 1): each appends the address it saw on the
+        # right of X-Forwarded-For, so the entry `hops` from the right is the visitor; entries further left are
+        # whatever the visitor sent and are ignored
+        fwd = [x.strip() for x in request.headers.get("x-forwarded-for", "").split(",") if x.strip()]
+        return fwd[-hops] if len(fwd) >= hops else host
     if host in ("127.0.0.1", "::1", "localhost"):
         return request.headers.get("cf-connecting-ip") or host
     return host
@@ -168,7 +175,8 @@ class Models:
         a, eng = job.analysis["a"], job.analysis["eng"]
         faces = [f for f in a.faces if f.reliable] or a.faces
         with self.locks[job.mode]:
-            return float(np.mean([eng.rescore(f, off) for f in faces]))
+            from app.pipeline import DEFAULT_CUTS, to_display
+            return to_display(float(np.mean([eng.rescore(f, off) for f in faces])), getattr(eng, "cuts", DEFAULT_CUTS))
 
 
 # ---------- the web app ----------

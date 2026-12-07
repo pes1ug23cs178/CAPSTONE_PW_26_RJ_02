@@ -237,7 +237,7 @@ function render(r) {
   $("r-save").href = `/api/jobs/${jobId}/report`;
 
   const t = r.technical;
-  $("t-summary").textContent = `${t.verdict} · calibrated fake probability ${t.prob.toFixed(2)} · ${t.model} · ${t.used}` +
+  $("t-summary").textContent = `${t.verdict} · score ${t.prob.toFixed(2)} (0 = real, 1 = fake; band limits 0.35 and 0.65) · ${t.model} · ${t.used}` +
     (t.flicker != null ? ` · concept flicker ${t.flicker.toFixed(3)}` : "") + (t.drift != null ? ` · identity drift ${t.drift.toFixed(3)}` : "");
   $("t-timeline-fig").hidden = !t.timeline;
   if (t.timeline) $("t-timeline").src = t.timeline;
@@ -287,7 +287,7 @@ async function rescore() {
   });
   const j = await r.json();
   if (!r.ok) { $("t-rescore-out").textContent = errorFrom(j).message; return; }
-  $("t-rescore-out").textContent = `With ${j.off.length ? j.off.join(", ") : "no concepts"} switched off: probability ` +
+  $("t-rescore-out").textContent = `With ${j.off.length ? j.off.join(", ") : "no concepts"} switched off: score ` +
     `${j.prob.toFixed(2)} → ${j.verdict} (was ${j.was_prob.toFixed(2)}, ${j.was_verdict}).`;
 }
 

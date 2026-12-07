@@ -2,8 +2,11 @@
 
 Face crops: the project's Feb/Apr 2026 preprocessing code is not on this machine, so faces are found
 with face-alignment's SFD detector, the crop is rotated so the eye centres are level, and resized to 224 x 224.
-Margin: the runbook fallback says 1.3x the box, but on 40 training crops the crop side was 1.02x the SFD box
-(IQR 0.95-1.07), so MARGIN = 1.02 matches the training distribution (measured 17 Nov 2026).
+Margin and frames match the training crops: crop side = 0.93 x the SFD box (scripts/calibrate_crops.py on the
+fullff branch: 85 Feb 2026 crops matched to their source frames, median side ratio 0.931, centre offset ~1%; the
+full-FF++ crops were made this way), and 32 frames at linspace(5, n - 5, 32, endpoint=False), decoded in order
+(seeking in H.264 lands on the wrong frame). The first app version used 1.02 (an estimate from 40 crops, 17 Nov),
+which is ~10% looser and raised the scores of real videos (29 Nov 2026, scripts/app_crop_check.py).
 
 Engines:
   QuickEngine: S3 student via ONNX Runtime on the CPU (decision weights w, b read from a JSON beside the
@@ -35,6 +38,24 @@ LIMITATION = ("Trained on FaceForensics++ face swaps and reenactments; it may mi
 BANDS = [(0.35, "Likely real"), (0.65, "Inconclusive"), (1.01, "Likely fake")]
 
 
+DEFAULT_CUTS = (0.35, 0.65)
+
+
+def to_display(p: float, cuts=DEFAULT_CUTS) -> float:
+    """Map a model's video score onto the page scale, piecewise linearly, so that the model's own band cuts land on
+    0.35 and 0.65. The cuts come from <model>_bands.json beside the model file: chosen on DFD, a dataset never used in
+    training (likely fake = at or above the 95th percentile of DFD real videos, likely real = below the 10th
+    percentile of DFD fake videos). Without the file the scale is unchanged."""
+    lo, hi = cuts
+    if (lo, hi) == DEFAULT_CUTS or not 0 < lo <= hi < 1:
+        return float(p)
+    if p < lo:
+        return float(0.35 * p / lo)
+    if p < hi:
+        return float(0.35 + 0.30 * (p - lo) / max(hi - lo, 1e-6))
+    return float(0.65 + 0.35 * (p - hi) / (1 - hi))
+
+
 def band(p: float) -> str:
     for hi, name in BANDS:
         if p < hi:
@@ -50,7 +71,7 @@ def sha256_file(path: str) -> str:
     return h.hexdigest()
 
 
-MARGIN = 1.02
+MARGIN = 0.93
 
 # Head-pose limits = 0.1st / 99.9th percentile over all 31,817 FF++ training real crops with landmarks (cache/landmarks,
 # measured 18 Nov 2026), i.e. a face is skipped only if its pose is rarer than 1 in 1,000 training faces:
@@ -119,16 +140,35 @@ class FaceCropper:
         return cv2.warpAffine(frame_rgb, m, (size, size), flags=cv2.INTER_AREA, borderMode=cv2.BORDER_REFLECT), yaw, pitch
 
 
+SEQUENTIAL_MAX = 3000  # longer videos are sampled by seeking (fast, but frames can be slightly off)
+
+
+def frame_index(total: int, n: int = 32) -> np.ndarray:
+    """Frame numbers to sample: the training rule (scripts/extract_faces.py sample_index)."""
+    if total <= 10 + n:
+        return np.linspace(0, max(total - 1, 0), num=min(n, max(total, 1))).astype(int)
+    return np.linspace(5, total - 5, n, endpoint=False).astype(int)
+
+
 def sample_frames(video_path: str, n: int = 32) -> List[np.ndarray]:
     cap = cv2.VideoCapture(video_path)
     total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) or 0
-    idx = np.linspace(0, max(total - 1, 0), num=min(n, max(total, 1))).astype(int)
+    idx = frame_index(total, n)
     frames = []
-    for i in idx:
-        cap.set(cv2.CAP_PROP_POS_FRAMES, int(i))
-        ok, f = cap.read()
-        if ok:
-            frames.append(cv2.cvtColor(f, cv2.COLOR_BGR2RGB))
+    if total <= SEQUENTIAL_MAX:
+        want, i, last = set(int(k) for k in idx), 0, int(idx[-1]) if len(idx) else -1
+        while i <= last and cap.grab():
+            if i in want:
+                ok, f = cap.retrieve()
+                if ok:
+                    frames.append(cv2.cvtColor(f, cv2.COLOR_BGR2RGB))
+            i += 1
+    else:
+        for i in idx:
+            cap.set(cv2.CAP_PROP_POS_FRAMES, int(i))
+            ok, f = cap.read()
+            if ok:
+                frames.append(cv2.cvtColor(f, cv2.COLOR_BGR2RGB))
     cap.release()
     return frames
 
@@ -164,6 +204,7 @@ class Analysis:
 
 class QuickEngine:
     name = "Quick (S3 student, ONNX on CPU)"
+    cuts = DEFAULT_CUTS
 
     def __init__(self, onnx_path: Path, meta_path: Path, temperature: float = 1.0) -> None:
         import onnxruntime as ort
@@ -192,6 +233,7 @@ class QuickEngine:
 
 class DeepEngine:
     name = "Deep (final teacher, GPU)"
+    cuts = DEFAULT_CUTS
 
     def __init__(self, run_dir: Path, temperature: float = 1.0) -> None:
         """run_dir: a run folder holding best.pth, or a checkpoint file (e.g. release/grace_teacher.pth)."""
@@ -257,11 +299,11 @@ def analyse(media_path: str, engine, cropper: FaceCropper, is_video: bool, n_fra
     used = [f for f in a.faces if f.reliable]
     a.n_used = len(used)
     if len(used) >= min_faces:
-        a.prob = float(np.mean([f.prob for f in used]))
+        a.prob = to_display(float(np.mean([f.prob for f in used])), getattr(engine, "cuts", DEFAULT_CUTS))
         a.verdict = band(a.prob)
     else:
         # too few front-facing faces: report the score of all faces, but do not claim a verdict
-        a.prob = float(np.mean([f.prob for f in a.faces]))
+        a.prob = to_display(float(np.mean([f.prob for f in a.faces])), getattr(engine, "cuts", DEFAULT_CUTS))
         a.verdict = "Inconclusive"
         a.message = (f"Only {len(used)} of {len(a.faces)} faces are front-facing enough for a reliable verdict "
                      "(the model was trained on near-frontal faces).")
