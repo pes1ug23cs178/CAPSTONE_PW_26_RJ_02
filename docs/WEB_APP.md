@@ -102,10 +102,22 @@ ingress:
 and start with `-Tunnel grace`. The address stays the same across restarts. The credentials file is a secret:
 never commit it.
 
-## Later: Hugging Face Docker Space
+## Public version: static Hugging Face Space (Quick check in the browser)
 
-After training and testing finish: the same server in a Docker Space (free CPU), with `GRACE_MODES=Quick`,
-`GRACE_MODEL_REPO=grace-cap/grace-deepfake-models`, `GRACE_ONLINE=1`, `HOST=0.0.0.0`, `PORT=7860`.
+Hugging Face's free plan runs only static Spaces (Docker and Gradio Spaces on CPU need PRO, checked 7 Dec 2026), so the
+public demo is `app/browser/`: the same page, with the Quick check (S3fh) running in the visitor's browser.
+
+- ONNX Runtime Web runs `grace_student.onnx`; the MediaPipe face landmarker finds the face.
+- The MediaPipe landmark box is mapped to the SFD box of the training crops (`scripts/browser_crop_calib.py`, 365 frames:
+  side = 0.336 w + 0.853 h, centre shifted up by 0.085 h; median side error 2.9%); when the whole frame has no face,
+  overlapping half-size tiles are searched. Crop margin 0.93, eye levelling, pose filter and DFD band cuts as on the
+  server.
+- Checked: `scripts/browser_crop_python_check.py` (same steps in Python) and `scripts/browser_check.py` (the real page
+  in Edge) on the 110 app-check videos.
+- Build and publish: `python scripts/build_static_space.py <dir>`, then upload `<dir>` to the Space
+  (`grace-cap/grace-deepfake-check`, sdk: static). Address: https://grace-cap-grace-deepfake-check.static.hf.space/
+
+The Docker files in `deploy/hf_docker/` stay for a paid Space or any Docker host (both checks, queue).
 
 ## Tests
 
