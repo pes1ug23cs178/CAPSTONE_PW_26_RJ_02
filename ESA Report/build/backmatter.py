@@ -61,7 +61,8 @@ REFS = {
     "dfo": "L. Jiang, R. Li, W. Wu, C. Qian, and C. C. Loy, “DeeperForensics-1.0: A large-scale dataset for real-world face forgery detection,” in *Proc. IEEE/CVF Conf. Computer Vision and Pattern Recognition (CVPR)*, 2020, pp. 2889–2898.",
     "faceshifter": "L. Li, J. Bao, H. Yang, D. Chen, and F. Wen, “Advancing high fidelity identity swapping for forgery detection,” in *Proc. IEEE/CVF Conf. Computer Vision and Pattern Recognition (CVPR)*, 2020, pp. 5074–5083.",
     "neuraltextures": "J. Thies, M. Zollhöfer, and M. Nießner, “Deferred neural rendering: Image synthesis using neural textures,” *ACM Trans. Graphics*, vol. 38, no. 4, Art. no. 66, 2019.",
-    "s3fd": "S. Zhang, X. Zhu, Z. Lei, H. Shi, X. Wang, and S. Z. Li, “S3FD: Single shot scale-invariant face detector,” in *Proc. IEEE Int. Conf. Computer Vision (ICCV)*, 2017, pp. 192–201.",
+    "mediapipe": "C. Lugaresi, J. Tang, H. Nash, C. McClanahan, E. Uboweja, M. Hays, F. Zhang, C.-L. Chang, M. G. Yong, J. Lee, W.-T. Chang, W. Hua, M. Georg, and M. Grundmann, “MediaPipe: A framework for building perception pipelines,” arXiv:1906.08172, 2019.",
+    "s3fd":"S. Zhang, X. Zhu, Z. Lei, H. Shi, X. Wang, and S. Z. Li, “S3FD: Single shot scale-invariant face detector,” in *Proc. IEEE Int. Conf. Computer Vision (ICCV)*, 2017, pp. 192–201.",
 }
 
 
@@ -125,9 +126,10 @@ def appendix_b():
     return [
         ("unnumbered", "Appendix B: User Manual", "B"),
         ("h2", "Using the Online Version"),
-        ("p", "Open https://huggingface.co/spaces/grace-cap/grace-deepfake-check in a web browser. Nothing needs to be "
-              "installed. The free host goes to sleep after two days without visitors; the first visit after that "
-              "wakes it, which takes about a minute. The page in Figure {fig:empty} then appears."),
+        ("p", "Open https://huggingface.co/spaces/grace-cap/grace-deepfake-check in a recent web browser (Chrome, "
+              "Edge, Firefox or Safari). Nothing needs to be installed. On the first visit the page downloads about "
+              "25 MB of model files; the check itself runs on your own computer or phone, and your file is never "
+              "uploaded. The public page offers the Quick check only. The page looks like Figure {fig:empty}."),
         ("h2", "Running It on a Lab Computer"),
         ("num", [
             "Install Python 3.12 and, for a fast Careful check, an NVIDIA driver with CUDA 12.8 support.",
@@ -136,11 +138,11 @@ def appendix_b():
             "on a computer without the run folders to download the models from Hugging Face.",
             "Open http://127.0.0.1:8000 in a web browser.",
         ]),
-        ("fig", "empty", FIG / "app_empty.png", "Start page: upload area, type of check and the Check button.", 14.0),
+        ("fig", "empty", FIG / "app_public.png", "Start page of the public version: upload area, the Quick check and the Check button.", 14.0),
         ("h2", "Checking a Photo or Video"),
         ("num", [
-            "Drag a photo (JPG, PNG, WEBP) or a video (MP4, MOV, AVI, MKV, WEBM; up to 50 MB online, 200 MB in the lab) "
-            "into the upload area, or click it to choose a file.",
+            "Drag a photo (JPG, PNG, WEBP) or a video (MP4, MOV or WEBM online; also AVI and MKV in the lab, up to "
+            "200 MB) into the upload area, or click it to choose a file.",
             "Choose the type of check. **Careful check (recommended)** uses the most accurate model and needs a GPU; "
             "**Quick check** runs on any computer but makes more mistakes.",
             "Click **Check this file**. The page shows the upload, then your place in line if others are waiting, "
@@ -163,14 +165,15 @@ def appendix_b():
          ["Message or problem", "What to do"],
          [["'Choose a file first'", "Upload a file before pressing Check."],
           ["'We can't read this file type'", "Convert the file to MP4 (video) or JPG/PNG (photo)."],
-          ["'This file is too large'", "Upload a shorter clip (limit 50 MB online, 200 MB in the lab)."],
+          ["'This file is too large' (lab)", "Upload a shorter clip (limit 200 MB)."],
+          ["'We can't read this video' (online)", "The browser cannot play the file; convert it to MP4 (H.264) or WEBM."],
           ["'We're busy right now'", "Many people are checking files; try again in a minute."],
           ["'Please wait a moment': a check is already running", "Wait for it to finish or press Cancel."],
           ["'Please wait a moment': 10 checks in 10 minutes", "Wait the time shown; each visitor may run 10 checks in 10 minutes."],
           ["'We couldn't find a face'", "Use a clip in which a face is clearly visible and facing the camera."],
           ["Verdict is 'Can't tell' because faces are turned", "Use a clip with a more frontal view of the face."],
           ["Page does not open (lab)", "Check that start_server.ps1 is still running and that port 8000 is free."],
-          ["Online page shows 'Building' or 'Sleeping'", "Wait about a minute and reload."]],
+          ["Online page says the model could not be loaded", "Use a recent browser and check the internet connection."]],
          [6.4, 10.6]),
         ("h2", "Using the API"),
         ("p", "The same analysis is available programmatically. Submit a file with "

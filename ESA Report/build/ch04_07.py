@@ -112,7 +112,7 @@ def ch4():
           ["NFR-8", "Privacy", "An upload is kept only for its own check; no third-party services", "File deleted when the check ends; result after 30 min"],
           ["NFR-9", "Reproducibility", "Every number traceable to a run, commit and seed", "experiments.csv; frozen code snapshots"],
           ["NFR-10", "Maintainability", "Modular code with automated tests", "260 automated tests"],
-          ["NFR-11", "Availability", "A fixed public address that does not depend on the lab computer", "Hugging Face Space (free CPU)"]],
+          ["NFR-11", "Availability", "A fixed public address that does not depend on the lab computer", "Static Hugging Face Space; Quick check runs in the browser"]],
          [1.6, 2.6, 6.4, 6.4]),
         ("h2", "External Interface Requirements"),
         ("h3", "User Interface"),
@@ -148,7 +148,7 @@ def ch4():
           ["Operating system", "Windows 11 Pro", "Windows, Linux or macOS"],
           ["Language and frameworks", "Python 3.12, PyTorch 2.11 (CUDA 12.8), timm, OpenCLIP, PEFT", "Python 3.12, PyTorch or ONNX Runtime"],
           ["Libraries", "face-alignment, OpenCV, FAISS, pandas, scikit-learn, matplotlib, pytest", "FastAPI, uvicorn, OpenCV, face-alignment"],
-          ["Tools", "Git, VS Code, FFmpeg (imageio-ffmpeg)", "A web browser; Docker (Hugging Face Space)"]],
+          ["Tools", "Git, VS Code, FFmpeg (imageio-ffmpeg)", "A web browser (public version: nothing else)"]],
          [3.6, 7.0, 6.4]),
     ]
 
@@ -175,9 +175,11 @@ def ch5():
         ("p", "Figure {fig:context} shows the two halves of the system. Offline, the training and evaluation pipeline turns "
               "the datasets into leak-free splits, trains and evaluates models, and packages the selected teacher and "
               "student into a release folder. Online, the web application loads the released models and serves users "
-              "through a browser. The online half reads its model files from the project's Hugging Face model "
-              "repository, so it runs either on the lab workstation or, without a GPU, in a free Hugging Face Docker "
-              "Space that gives the demonstration a fixed public address."),
+              "through a browser. The online half comes in two forms. The lab version is a server on the workstation "
+              "with both checks. The public version is a static page on a free Hugging Face Space: the Quick check "
+              "runs inside the visitor's browser, so the page has a fixed address, needs no server of its own and "
+              "never receives the visitor's file. Both read their model files from the project's Hugging Face model "
+              "repository."),
         ("fig", "context", FIG / "hld_context_deployment.png", "System context and deployment view.", 16.5),
         ("h2", "Layered Architecture"),
         ("p", "The software is organised in five layers (Figure {fig:layers}). Each layer depends only on the layers "

@@ -368,6 +368,19 @@ def ch10():
               "called fake; on DFO no real video is called fake. The price is a wider 'can't tell' band, which is the "
               "honest answer for a video the model is unsure about. Figure {fig:apptech} shows the technical panel of "
               "the final application."),
+        ("p", "The free Hugging Face plan no longer runs application servers, so the public version became a static "
+              "page that runs the Quick check (S3fh) in the visitor's browser with ONNX Runtime Web [@onnxruntime]. "
+              "The Careful check is too large for a browser and stays in the lab version. The browser finds faces "
+              "with the MediaPipe face landmarker [@mediapipe] instead of the SFD detector used in training, so its "
+              "landmark box was mapped onto the SFD box with a linear fit on 365 frames from 61 test videos. The fitted "
+              "crop side is within 2.9% of the training crop for the median frame, and the eye-levelling angle is "
+              "within half a degree. When MediaPipe finds no face in the whole frame, which happens with small faces "
+              "in wide shots, the page searches overlapping tiles of the frame. The same steps, repeated in Python on "
+              "the 110 test videos, give video scores that correlate with the server's at 0.997 (AUC 0.929 against "
+              "0.931). The page itself, run in Microsoft Edge on the first 45 of those videos, agrees with the server "
+              "at 0.996, with a mean difference of 0.010. The "
+              "page loads its 25 MB of model files once and then checks a 10-second video in about 2.5 seconds on a "
+              "desktop computer."),
         ("fig", "apptech", FIG / "app_tech.png", "Technical-details panel: score of each face, concept contributions, suspicious faces with a chosen concept map, and the switch-off test.", 14.5),
         ("h2", "Discussion"),
         ("tab", "hyp", "Outcome of the hypotheses of Section 2.3.",
@@ -426,9 +439,10 @@ def ch11():
               f"change, and retraining on the full FF++ release raised the Celeb-DF AUC of every model. With full "
               f"data, plain CLIP with LoRA matches the concept model on clean video, while the H.264-trained concept "
               f"model (F1h-full) is the most robust to video compression and the best on DeeperForensics-1.0. The "
-              f"system is delivered as a plain-language web application, served from a free Hugging Face Space so "
-              f"that it does not depend on the lab computer, with the full technical evidence available on demand and "
-              f"260 automated tests behind it."),
+              f"system is delivered as a plain-language web application: a lab server with both checks, and a public "
+              f"page on a free Hugging Face Space where the Quick check runs inside the visitor's browser, so the file "
+              f"never leaves the device. The full technical evidence is available on demand, and 260 automated tests "
+              f"stand behind the code."),
         ("h2", "Utility of the Work"),
         ("bul", [
             "**Media verification and journalism:** a quick, explained first opinion on a suspicious clip, with a "
@@ -447,7 +461,8 @@ def ch11():
             "Strong H.264 re-encoding (CRF 40) still lowers cross-dataset AUC to about 0.72 even for the best model.",
             "The verdict limits of the application are chosen on DFD; real videos from new sources still receive "
             "higher scores than real FF++ videos, so some real videos are reported as 'likely fake'.",
-            "The free public host has no GPU, so a Careful check there is much slower than in the lab.",
+            "The public page offers only the Quick check, which makes clearly more mistakes than the Careful "
+            "check; the Careful check needs the lab server.",
             "Concept labels come from a synthetic recipe. One concept (irregular boundary) is not learnable, and "
             "deletion tests show that the teacher also uses evidence outside the marked region.",
             "The system is visual and frame-based. Audio and temporal modelling, part of the original multimodal "

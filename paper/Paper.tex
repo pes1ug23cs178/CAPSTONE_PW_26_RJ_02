@@ -713,8 +713,9 @@ two error modes; both are weak points of a decision driven by blending cues.
 
 % =====================================================================================================
 \section{Application}\label{sec:app}
-A web application serves the full-FF++ models of Section~\ref{sec:fullff}. A careful mode runs F1h-full and a quick
-mode runs the ONNX export~\cite{onnxruntime} of the distilled student S3fh. For an uploaded video the server samples
+A web application serves the full-FF++ models of Section~\ref{sec:fullff} in two forms. The lab version is a server
+with a careful mode that runs F1h-full and a quick mode that runs the ONNX export~\cite{onnxruntime} of the distilled
+student S3fh. For an uploaded video the server samples
 frames, finds the face with S3FD, aligns it, scores each crop and returns a verdict in words, the three concepts with
 the largest contributions and their maps, and a switch-off control that applies Eq.~\eqref{eq:do} to chosen concepts.
 Uploads wait in one first-in, first-out queue per mode, each visitor may have one check running, and a file is
@@ -735,8 +736,15 @@ percentile of the scores of DFD real videos (0.854 for F1h-full) and likely real
 fakes (0.583); the page rescales the score piecewise linearly so that these cuts fall on 0.35 and 0.65. On Celeb-DF
 the share of real videos called likely fake falls to 15.9\% and 92.4\% of the fakes stay in the likely-fake band. On
 DFO no real video is called fake and 80.0\% of the fakes are. DFD itself chose the cuts, so its rows do not test them.
-The application runs on a free Hugging Face CPU Space (\url{https://huggingface.co/spaces/grace-cap/grace-deepfake-check});
-there a careful check of a video takes about \textbf{[TBD]}\,s and a quick check about \textbf{[TBD]}\,s.
+The public version is a static web page that runs S3fh in the visitor's browser with ONNX Runtime Web, so the video
+never leaves the device (\url{https://huggingface.co/spaces/grace-cap/grace-deepfake-check}); F1h-full is too large for
+a browser and stays in the lab version. The page finds faces with the MediaPipe face landmarker~\cite{mediapipe}
+instead of S3FD. We fitted a linear map from its landmark extent to the S3FD box on 365 frames of 61 test videos
+(median error of the crop side 2.9\%, eye-levelling angle within 0.48$^\circ$) and search overlapping tiles of the
+frame when the whole frame gives no face. Repeating these steps in Python on the 110 test videos gives video
+scores that correlate with the server's at 0.997 (AUC 0.929 against 0.931); the page itself, run in a browser on the
+first 45 of those videos, agrees with the server at 0.996 (mean absolute difference 0.010). After a one-time download of about 25\,MB of model files, a check
+of a 10-second video takes about 2.5\,s on a desktop CPU.
 
 % =====================================================================================================
 \section{Conclusion}\label{sec:conclusion}
@@ -765,9 +773,7 @@ Code, configurations, per-video predictions and the scripts that generate every 
 \url{https://huggingface.co/grace-cap/grace-deepfake-models}. The datasets are not redistributed.
 
 \section*{Acknowledgment}
-We thank the Department of Computer Science and Engineering, PES University, for compute resources. An AI writing
-assistant was used for code development and language editing; the authors designed the study, checked every number
-against the released result files and take responsibility for the content.
+We thank the Department of Computer Science and Engineering, PES University, for compute resources.
 
 \input{references}
 

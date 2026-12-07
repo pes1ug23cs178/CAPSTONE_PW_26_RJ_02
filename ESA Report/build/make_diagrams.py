@@ -51,7 +51,7 @@ def save(fig, name):
 
 def context_deployment():
     fig, ax = canvas(16, 9.4)
-    ax.text(3, 91, "Online: inference (Hugging Face CPU Space, or the lab workstation)", fontsize=10, weight="bold",
+    ax.text(3, 91, "Online: inference (lab server with both checks; public static page with the Quick check in the browser)", fontsize=10, weight="bold",
             color=EDGE["blue"])
     ax.text(3, 43, "Offline: training and evaluation (same workstation, RTX 4500 Ada 24 GB)", fontsize=10, weight="bold",
             color=EDGE["orange"])
