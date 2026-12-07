@@ -43,7 +43,9 @@ Celeb-DF calibration error: 0.527 to 0.069). The concept bottleneck adds a small
 the residual leaves AUC unchanged, and restoring forged patches to their real pixels in the order given by the region
 concept lowers the fake probability as fast as the true blend mask does (area 0.281 vs.\ 0.270; random order
 0.663). Single-frame H.264 training raises AUC at CRF~40 from 0.644 to 0.688. A 4.71\,M-parameter distilled
-student runs at 4.2\,ms per face on a CPU but reaches only 0.804.
+student runs at 4.2\,ms per face on a CPU but reaches only 0.804. Retrained on the full FF++ release, every model
+gains on Celeb-DF (F1: 0.878 to 0.952); CLIP with LoRA then leads on clean video (cross 0.955 vs.\ 0.947), while the
+H.264-trained concept model leads at every H.264 level tested and on DeeperForensics-1.0 (0.989).
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -84,16 +86,21 @@ decomposition into concept and residual paths, and a counterfactual restoration 
 with the known real pixels (Section~\ref{sec:interv}).
 \item Robustness, calibration and distillation results, including single-frame H.264 training and a 65$\times$
 smaller student, with all negative outcomes reported.
+\item A repeat of the main models on the full FF++ c23 release with five manipulation types, scored on a third
+unseen test set (DeeperForensics-1.0), and a deployed web application whose verdict bands are set on held-out data
+(Sections~\ref{sec:fullff} and~\ref{sec:app}).
 \end{enumerate}
-We train on a reduced FF++ c23 subset (Section~\ref{sec:data}). Published methods train on more data under other
-protocols, so we make no state-of-the-art claim; all comparisons are among models trained by us on identical data.
+The core study trains on a reduced FF++ c23 subset (Section~\ref{sec:data}); Section~\ref{sec:fullff} checks which of
+its conclusions survive on the full release. Published methods use other training sets and protocols, so we make no
+state-of-the-art claim; all comparisons are among models trained by us on identical data.
 
 % =====================================================================================================
 \section{Related Work}\label{sec:related}
 
 \textbf{Datasets and protocol.} FF++~\cite{ffpp} provides 1,000 YouTube videos and their manipulations;
 Celeb-DF~\cite{celebdf} contains face swaps of celebrities with fewer visible artefacts; DFDC~\cite{dfdc} is a large
-challenge set. DeepfakeBench~\cite{deepfakebench} reimplements detectors under one training and evaluation code
+challenge set. DeeperForensics-1.0~\cite{dfo} swaps faces of paid actors onto FF++ videos with a different swapping
+pipeline. DeepfakeBench~\cite{deepfakebench} reimplements detectors under one training and evaluation code
 base and evaluation protocol. DF40~\cite{df40} extends the evaluation to 40 generation methods.
 
 \textbf{Synthetic training fakes.} Face X-ray~\cite{facexray} trains on faces blended from two identities and
@@ -132,9 +139,19 @@ Celeb-DF we use the official test list; 516 of its 518 videos have face crops. E
 aligned 224$\times$224 face crops. For self-blending, 68 facial landmarks are computed on every real training and
 validation crop with FAN~\cite{fan}.
 
+Section~\ref{sec:fullff} repeats the main models on the full FF++ c23 release: 720 training videos of each of the
+real class, Deepfakes, Face2Face, FaceSwap, NeuralTextures~\cite{neuraltextures} and FaceShifter~\cite{faceshifter},
+with the same official split by source ID. Its crops come from our own pipeline (S3FD~\cite{s3fd} boxes, eye
+levelling, 32 frames per video), which we calibrated against the existing crops: on 85 crops matched to their source
+frames, the median ratio of crop side to detector box is 0.931, so new crops use that margin. That section also adds
+a third unseen test set, DeeperForensics-1.0 (DFO)~\cite{dfo}. Its fakes paste new faces onto FF++ videos, so we keep
+only the 140 fakes whose target video lies in the FF++ test split and use those 140 FF++ test originals as the real
+class; no DFO video shares a source with any training video.
+
 \begin{table}[t]
 \centering\footnotesize
-\caption{Videos (and face crops) per split. Source: \texttt{splits/counts.md}.}
+\caption{Videos (and face crops) per split. Sources: \texttt{splits/counts.md}, \texttt{splits/fullff\_counts.md}.
+Full FF++ and DFO are used in Section~\ref{sec:fullff} only.}
 \label{tab:data}
 \begin{tabular}{llrr}
 \toprule
@@ -146,6 +163,11 @@ FF++ test & real 140, DF 114, F2F 20, FS 6 & 280 & 8,823 \\
 DFD test & real 363, fake 911 & 1,274 & 40,030 \\
 Celeb-DF test & Celeb-real 107, YouTube-real 69, & 516 & 16,464 \\
  & Celeb-synthesis 340 & & \\
+\midrule
+Full FF++ train & real + 5 types, 720 each & 4,320 & 138,238 \\
+Full FF++ val & real + 5 types, 140 each & 840 & 26,880 \\
+Full FF++ test & real + 5 types, 140 each & 840 & 26,880 \\
+DFO test & fake 140, FF++ real 140 & 280 & 8,960 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -500,6 +522,55 @@ adding DFD to the student's own training data (S0x) raises it to 0.805. In all t
 training data, not its teacher's accuracy.
 
 % =====================================================================================================
+\section{Training on the Full FF++ Release}\label{sec:fullff}
+
+The reduced subset holds few Face2Face and FaceSwap videos and no NeuralTextures or FaceShifter videos, and
+Section~\ref{sec:data_vs_arch} found training data to be the main limit on cross-dataset AUC. We therefore retrained
+B1, C1, C2, F1 and F1h on the full FF++ c23 release (Table~\ref{tab:data}) with three seeds each. The recipes are
+unchanged except for the cell weights, which keep the shares of real faces, self-blends and forgeries of the reduced
+runs, with the forgery share split evenly over the five manipulation types. Selection again uses FF++ validation
+only. All models are scored on DFD, Celeb-DF and DFO.
+
+\input{tables/tab_fullff}
+\input{tables/tab_fullff_robust}
+
+\subsection{Clean video}
+Table~\ref{tab:fullff} shows that every model gains from the larger training set. Cross AUC rises by 0.026 for B1
+(CI [+0.006, +0.045]), 0.049 for C1 and 0.033 for F1, and almost all of the gain is on Celeb-DF (F1: 0.878 to 0.952;
+C1: 0.880 to 0.955). On DFD, F1 loses 0.009 (CI [$-$0.016, $-$0.002]) while C1 gains 0.022. The ranking on clean
+video therefore changes. C1-full has the highest cross AUC, 0.955; F1-full is 0.007 lower (CI [$-$0.016, +0.001],
+not statistically significant) and F1h-full 0.011 lower (CI [$-$0.020, $-$0.002]). Both gaps come from DFD; on
+Celeb-DF none of the differences between C1-full, F1-full and F1h-full is statistically significant. On DFO all four
+CLIP models reach 0.983 or more, F1h-full is the highest at 0.989 (paired +0.006 over C1-full, CI [+0.001, +0.012]),
+and B1-full stays at 0.883. In-domain AUC on the five-type FF++ test set is between 0.993 and 0.996 for every teacher.
+
+The result revises one conclusion of the reduced study. There, F1 was level with C1 on clean video; with five
+manipulation types in training, plain CLIP with LoRA is level with or slightly ahead of the concept models on clean
+DFD and Celeb-DF. The concept bottleneck does not raise clean cross-dataset AUC once the training data is broad.
+
+\subsection{Compressed and resized video}
+The advantage of the self-blend and concept models under degradation remains (Table~\ref{tab:fullff_robust}). At
+JPEG quality 30, F1-full keeps 0.930 cross AUC against 0.902 for C1-full (paired +0.028, CI [+0.016, +0.040]); after
+downscaling to 25\% the gap is +0.019 (CI [+0.008, +0.032]). Under H.264 the H.264-trained F1h-full is ahead of every
+other model at each CRF. Against C1-full its cross AUC is higher by 0.055 at CRF 28, 0.042 at CRF 34 and 0.029 at
+CRF 40, and all three intervals exclude zero. Against F1-full the gain from H.264 training is +0.014, +0.023 and
++0.039, larger than in the reduced study, at a clean cost of $-$0.004 (CI [$-$0.008, +0.001]). On DFO, F1h-full leads
+at CRF 28 and 34 (0.950 and 0.912) and C2-full at CRF 40 (0.829 against 0.817; the difference is not statistically
+significant).
+
+Clean AUC and robustness therefore point to different models. C1-full is the best choice for clean video from a
+known kind of source; F1h-full loses 0.011 on clean video and gains 0.029 to 0.055 under H.264 compression,
+the condition of most uploaded video, and it keeps the concept decision of Section~\ref{sec:interv}. We deploy
+F1h-full in the application.
+
+\subsection{Students}
+The students follow the same pattern as their teachers but stay far behind them. S3f distils F1-full on the full
+data and S3fh distils F1h-full with single-frame H.264 inputs; both raise cross AUC over S3 (+0.024 and +0.030,
+CIs [+0.008, +0.041] and [+0.014, +0.046]) and DFO AUC by 0.063 and 0.081. Under compression the picture is mixed:
+S3f is worse than S3 at H.264 CRF 34 ($-$0.029 cross) and on downscaled DFO ($-$0.080), and S3fh removes the H.264
+loss but not the resizing loss. S3fh reaches 0.835 cross AUC against 0.943 for its teacher.
+
+% =====================================================================================================
 \section{Interventional Analysis of the Decision}\label{sec:interv}
 
 The analyses above treat each model as a scorer. This section asks how F1 reaches its scores: which internal
@@ -642,11 +713,30 @@ two error modes; both are weak points of a decision driven by blending cues.
 
 % =====================================================================================================
 \section{Application}\label{sec:app}
-The trained models run in a Gradio~\cite{gradio} web application. A careful mode uses F1 on a GPU and a quick mode
-uses the ONNX student on a CPU; both sample frames from an uploaded video, detect and align faces, score each crop
-and report the video score with the calibrated probability, the concept activations, the top concept map and a
-switch-off control that applies Eq.~\eqref{eq:do} to chosen concepts. Because c10 is not learned
-(Section~\ref{sec:interv}), its activation should be hidden from end users in a future version.
+A web application serves the full-FF++ models of Section~\ref{sec:fullff}. A careful mode runs F1h-full and a quick
+mode runs the ONNX export~\cite{onnxruntime} of the distilled student S3fh. For an uploaded video the server samples
+frames, finds the face with S3FD, aligns it, scores each crop and returns a verdict in words, the three concepts with
+the largest contributions and their maps, and a switch-off control that applies Eq.~\eqref{eq:do} to chosen concepts.
+Uploads wait in one first-in, first-out queue per mode, each visitor may have one check running, and a file is
+deleted as soon as its check ends. Because c10 is not learned (Section~\ref{sec:interv}), its activation should be
+hidden from end users in a future version.
+
+Two parts of the deployment changed the verdicts the page shows. The first is the crop. Our first version cut the
+face at 1.02 times the detector box and seeked directly to frame positions, while the training crops use 0.93 and
+frames decoded in order. We ran 110 test videos (40 real, 70 fake, from FF++ test and DFO) through the application
+code with both settings. Matching the training crop lowered the share of real videos that S3fh scores at 0.65 or
+higher from 0.125 to 0.050; the AUC of the two deployed teachers moved by at most 0.001.
+
+The second is where the verdict bands sit. The page maps the video score to likely real, cannot tell, or likely
+fake. With fixed cuts at 0.35 and 0.65, F1h-full calls 57.4\% of the real Celeb-DF videos likely fake, although it
+ranks Celeb-DF videos with an AUC of 0.949: real videos from an unseen source receive higher scores than real FF++
+videos. We therefore set the cuts per model on DFD, which no model trains on. Likely fake starts at the 95th
+percentile of the scores of DFD real videos (0.854 for F1h-full) and likely real ends at the 10th percentile of DFD
+fakes (0.583); the page rescales the score piecewise linearly so that these cuts fall on 0.35 and 0.65. On Celeb-DF
+the share of real videos called likely fake falls to 15.9\% and 92.4\% of the fakes stay in the likely-fake band. On
+DFO no real video is called fake and 80.0\% of the fakes are. DFD itself chose the cuts, so its rows do not test them.
+The application runs on a free Hugging Face CPU Space (\url{https://huggingface.co/spaces/grace-cap/grace-deepfake-check});
+there a careful check of a video takes about \textbf{[TBD]}\,s and a quick check about \textbf{[TBD]}\,s.
 
 % =====================================================================================================
 \section{Conclusion}\label{sec:conclusion}
@@ -660,15 +750,24 @@ residual, single-concept interventions show which cues decide individual videos,
 evidence as fast as the true blend mask in a counterfactual restoration test. Single-frame H.264 training raises AUC
 at CRF 40 from 0.644 to 0.688, and the interventions show that this gain is carried by the concept path. Domain
 alignment never helped, a larger training set helped more than any architecture change (0.944 vs.\ 0.878 on
-Celeb-DF), and distilled students followed their training data rather than their teacher. The evaluation is limited to two face-swap test sets and a
-reduced FF++ subset with three manipulation types; retraining on the full FF++ release is the next experiment.
+Celeb-DF), and distilled students followed their training data rather than their teacher.
+
+Retraining on the full FF++ release confirms the role of data and changes one ranking. Every model gains on Celeb-DF,
+and on clean video plain CLIP with LoRA is now level with or slightly ahead of the concept models (cross 0.955
+against 0.947 for F1-full and 0.943 for F1h-full). Under compression and resizing the concept models keep their lead,
+and F1h-full is the best model at every H.264 level and on DeeperForensics-1.0. We therefore present the concept
+bottleneck as a way to obtain an inspectable decision and compression robustness at little clean cost, not as a
+source of clean cross-dataset accuracy. The evaluation covers face swaps and reenactments in three unseen test sets;
+diffusion-generated faces, audio and other forgery families are not tested.
 
 Code, configurations, per-video predictions and the scripts that generate every table are available at
 \url{https://github.com/pes1ug23cs178/CAPSTONE_PW_26_RJ_02}. Trained weights are released at
 \url{https://huggingface.co/grace-cap/grace-deepfake-models}. The datasets are not redistributed.
 
 \section*{Acknowledgment}
-We thank the Department of Computer Science and Engineering, PES University, for compute resources.
+We thank the Department of Computer Science and Engineering, PES University, for compute resources. An AI writing
+assistant was used for code development and language editing; the authors designed the study, checked every number
+against the released result files and take responsibility for the content.
 
 \input{references}
 

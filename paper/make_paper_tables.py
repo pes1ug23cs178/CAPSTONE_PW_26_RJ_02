@@ -26,8 +26,17 @@ NAME = {"b1_swin": "B1", "b2_swin_dann": "B2", "b2f_swin_dann_fake": "B2f", "r1_
         "g3_full": "G3", "a3_linear_head": "A3", "f1_grace_dct": "F1", "f2_grace_pdann": "F2",
         "f1h_grace_dct_h264": "F1h", "d2_unsup_adapt": "D2", "x1_ffpp_dfd": "X1", "s0_student": "S0",
         "s2_kd_logits": "S2", "s3_kd_full": "S3", "s3h_kd_full_h264": "S3h", "s3hh_kd_f1h_h264": "S3hh",
-        "s0x_student_dfd": "S0x", "s3x_kd_from_x1": "S3x", "s3xx_kd_x1_dfd": "S3xx"}
-TAG = {"clean": "", "jpeg:30": "_jpeg30", "down:0.25": "_down0.25", "h264:40": "_h26440"}
+        "s0x_student_dfd": "S0x", "s3x_kd_from_x1": "S3x", "s3xx_kd_x1_dfd": "S3xx",
+        "b1_swin_full": "B1-full", "c1_clip_lora_full": "C1-full", "c2_clip_sbi_full": "C2-full",
+        "f1_grace_dct_full": "F1-full", "f1h_grace_dct_h264_full": "F1h-full", "s3f_kd_f1full": "S3f",
+        "s3fh_kd_f1hfull_h264": "S3fh"}
+FULL = ["b1_swin_full", "c1_clip_lora_full", "c2_clip_sbi_full", "f1_grace_dct_full", "f1h_grace_dct_h264_full",
+        "s3f_kd_f1full", "s3fh_kd_f1hfull_h264"]
+PARENT = {"b1_swin_full": "b1_swin", "c1_clip_lora_full": "c1_clip_lora", "c2_clip_sbi_full": "c2_clip_sbi",
+          "f1_grace_dct_full": "f1_grace_dct", "f1h_grace_dct_h264_full": "f1h_grace_dct_h264",
+          "s3f_kd_f1full": "s3_kd_full", "s3fh_kd_f1hfull_h264": "s3hh_kd_f1h_h264"}
+TAG = {"clean": "", "jpeg:30": "_jpeg30", "down:0.25": "_down0.25", "h264:28": "_h26428", "h264:34": "_h26434",
+       "h264:40": "_h26440"}
 CONCEPTS = ["blend strength", "colour mismatch", "blur", "sharpen", "resampling", "mouth region", "eye region",
             "full face", "geometric misalign.", "irregular boundary"]
 
@@ -277,12 +286,51 @@ def tab_concepts_by_method():
           "tab:bymethod", "lc" + "c" * 10, "Group & Frames & " + " & ".join(f"c{k}" for k in range(1, 11)), rows, colsep="4pt")
 
 
+def ci_full(model, split, cond="clean"):
+    s = pd.read_csv(RES / "fullff" / "paper_stats_fullff.csv")
+    r = s[(s.model == NAME[model]) & (s.split == split) & (s.condition == cond)]
+    return f"[{r.ci_low.iloc[0]:.3f}, {r.ci_high.iloc[0]:.3f}]" if len(r) else "--"
+
+
+def tab_fullff():
+    rows = []
+    for m in FULL:
+        if m == "s3f_kd_f1full":
+            rows.append(r"\midrule")
+        rows.append(f"{NAME[m]} & {ms(metric(m, 'fullff_test'))} & {ms(metric(m, 'dfd_test'))} & "
+                    f"{ms(metric(m, 'celebdf_test'))} & {ms(metric(m, 'dfo_test'))} & {ms(cross(m))} & "
+                    f"{ci_full(m, 'cross')} & {ms(cross(PARENT[m]))} " + r"\\")
+    table("tab_fullff", "table*", r"Models retrained on the full FF++ c23 release (five manipulation types, 4,320 training "
+          r"videos), video AUC, mean$\pm$sample std over 3 seeds. FF++ test holds all five types; DFO is the "
+          r"DeeperForensics-1.0 test split (Section~\ref{sec:fullff}). Cross is the mean of DFD and Celeb-DF, with its "
+          r"95\% bootstrap CI. Last column: cross AUC of the same recipe trained on the reduced subset (for S3f and "
+          r"S3fh: S3 and S3hh).", "tab:fullff", "lccccccc",
+          r"Model & FF++ test & DFD & Celeb-DF & DFO & Cross & Cross 95\% CI & Reduced", rows, colsep="4pt")
+
+
+def tab_fullff_robust():
+    conds = ["clean", "jpeg:30", "down:0.25", "h264:28", "h264:34", "h264:40"]
+    rows = []
+    for m in FULL:
+        if m == "s3f_kd_f1full":
+            rows.append(r"\midrule")
+        cells = []
+        for c in conds:
+            cr, dfo = cross(m, c), metric(m, "dfo_test", c)
+            cells.append(f"{cr.mean():.3f} / {dfo.mean():.3f}" if len(cr) and len(dfo) else "--")
+        rows.append(f"{NAME[m]} & " + " & ".join(cells) + r" \\")
+    table("tab_fullff_robust", "table*", r"Full-FF++ models on degraded test frames: cross AUC (DFD and Celeb-DF) / "
+          r"DeeperForensics AUC, seed mean over 3 seeds (standard deviations in \texttt{results/fullff/"
+          r"robustness\_full*.csv}). F1h-full and S3fh train with H.264 at CRF 24--38.", "tab:fullff_robust",
+          "lcccccc", "Model & Clean & JPEG 30 & Down 0.25 & H.264 28 & H.264 34 & H.264 40", rows, colsep="4pt")
+
+
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     for f in OUT.glob("*.tex"):
         f.unlink()
     for fn in [tab_main, tab_ablation, tab_alignment, tab_robustness, tab_calibration, tab_students, tab_decomposition,
-               tab_concept_effects, tab_explain, tab_concepts_by_method]:
+               tab_concept_effects, tab_explain, tab_concepts_by_method, tab_fullff, tab_fullff_robust]:
         fn()
     for f in sorted(OUT.glob("*.tex")):
         print(f"== {f.name}\n{f.read_text(encoding='utf-8')}")

@@ -58,6 +58,10 @@ REFS = {
     "onnxruntime": "ONNX Runtime developers, “ONNX Runtime,” 2021. [Online]. Available: https://onnxruntime.ai",
     "gradio": "A. Abid, A. Abdalla, A. Abid, D. Khan, A. Alfozan, and J. Zou, “Gradio: Hassle-free sharing and testing of ML models in the wild,” arXiv:1906.02569, 2019.",
     "faiss": "J. Johnson, M. Douze, and H. Jégou, “Billion-scale similarity search with GPUs,” *IEEE Trans. Big Data*, vol. 7, no. 3, pp. 535–547, 2021.",
+    "dfo": "L. Jiang, R. Li, W. Wu, C. Qian, and C. C. Loy, “DeeperForensics-1.0: A large-scale dataset for real-world face forgery detection,” in *Proc. IEEE/CVF Conf. Computer Vision and Pattern Recognition (CVPR)*, 2020, pp. 2889–2898.",
+    "faceshifter": "L. Li, J. Bao, H. Yang, D. Chen, and F. Wen, “Advancing high fidelity identity swapping for forgery detection,” in *Proc. IEEE/CVF Conf. Computer Vision and Pattern Recognition (CVPR)*, 2020, pp. 5074–5083.",
+    "neuraltextures": "J. Thies, M. Zollhöfer, and M. Nießner, “Deferred neural rendering: Image synthesis using neural textures,” *ACM Trans. Graphics*, vol. 38, no. 4, Art. no. 66, 2019.",
+    "s3fd": "S. Zhang, X. Zhu, Z. Lei, H. Shi, X. Wang, and S. Z. Li, “S3FD: Single shot scale-invariant face detector,” in *Proc. IEEE Int. Conf. Computer Vision (ICCV)*, 2017, pp. 192–201.",
 }
 
 

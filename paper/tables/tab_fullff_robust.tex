@@ -1,0 +1,21 @@
+\begin{table*}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Full-FF++ models on degraded test frames: cross AUC (DFD and Celeb-DF) / DeeperForensics AUC, seed mean over 3 seeds (standard deviations in \texttt{results/fullff/robustness\_full*.csv}). F1h-full and S3fh train with H.264 at CRF 24--38.}
+\label{tab:fullff_robust}
+\begin{tabular}{lcccccc}
+\toprule
+Model & Clean & JPEG 30 & Down 0.25 & H.264 28 & H.264 34 & H.264 40 \\
+\midrule
+B1-full & 0.880 / 0.883 & 0.813 / 0.764 & 0.755 / 0.792 & 0.706 / 0.723 & 0.636 / 0.678 & 0.572 / 0.605 \\
+C1-full & 0.955 / 0.983 & 0.902 / 0.959 & 0.868 / 0.963 & 0.836 / 0.917 & 0.783 / 0.870 & 0.689 / 0.796 \\
+C2-full & 0.946 / 0.984 & 0.922 / 0.958 & 0.887 / 0.952 & 0.870 / 0.923 & 0.788 / 0.889 & 0.655 / 0.829 \\
+F1-full & 0.947 / 0.986 & 0.930 / 0.966 & 0.887 / 0.959 & 0.876 / 0.918 & 0.802 / 0.875 & 0.678 / 0.796 \\
+F1h-full & 0.943 / 0.989 & 0.925 / 0.965 & 0.883 / 0.959 & 0.890 / 0.950 & 0.825 / 0.912 & 0.718 / 0.817 \\
+\midrule
+S3f & 0.829 / 0.823 & 0.829 / 0.738 & 0.804 / 0.710 & 0.724 / 0.656 & 0.664 / 0.613 & 0.606 / 0.581 \\
+S3fh & 0.835 / 0.841 & 0.810 / 0.764 & 0.787 / 0.740 & 0.750 / 0.713 & 0.690 / 0.682 & 0.615 / 0.602 \\
+\bottomrule
+\end{tabular}
+\end{table*}
