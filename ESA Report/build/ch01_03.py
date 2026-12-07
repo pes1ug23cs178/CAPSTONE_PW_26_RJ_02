@@ -86,12 +86,6 @@ def ch1():
             "**A plain-language web application** that shows a verdict, the clues behind it and what the user can do next, "
             "with every technical view available on demand.",
         ]),
-        ("h2", "Organisation of the Report"),
-        ("p", "Chapter 2 defines the problem and objectives, and Chapter 3 reviews the literature. Chapters 4 to 7 give the "
-              "requirements specification, the high-level and low-level designs, and the detailed system design. Chapter 8 "
-              "describes the methodology and Chapter 9 the implementation with pseudocode. Chapter 10 presents and "
-              "discusses the experimental results, and Chapter 11 concludes with future work. The appendices define the "
-              "acronyms and give a user manual for the application."),
     ]
 
 

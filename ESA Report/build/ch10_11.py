@@ -169,8 +169,8 @@ def ch10():
               "tables show the mean ± standard deviation over seeds. " + cdf_note()),
         ("h2", "Main Results"),
         ("p", "Table {tab:main} gives the video AUC of every model. All models are close to perfect in-domain (FF++ "
-              "test), so the differences that matter are in the cross-dataset columns. Table {tab:frame} gives the "
-              "corresponding frame-level AUCs, which are lower because single frames are noisier than video averages."),
+              "test), so the differences that matter are in the cross-dataset columns. Frame-level AUCs (in "
+              "results/tables.md) are lower throughout, because single frames are noisier than video averages."),
         ("tab", "main", "Video AUC of all models (mean ± std over seeds where available).", main[0], main[1:],
          [6.8, 2.5, 2.5, 2.6, 2.6]),
         ("p", f"Replacing the fully fine-tuned Swin-B (B1, cross-dataset {b1x:.3f}) with a frozen CLIP backbone adapted with "
@@ -180,7 +180,6 @@ def ch10():
               f"80% explained by concepts (Section 10.3), and it remains well ahead of the baseline. Patch-level "
               f"domain alignment (F2, {f2x:.3f}) failed: the domain loss removed the patch information the concepts "
               f"depend on, and the concept share fell to zero."),
-        ("tab", "frame", "Frame-level AUC of all models.", frame[0], frame[1:], [6.8, 2.5, 2.5, 2.6, 2.6]),
         ("fig", "roc", RES / "fig_roc_celebdf_test.png", "Video-level ROC curves on Celeb-DF v2 (seed 42 runs).", 10.5),
         ("h2", "Ablation: Effect of Each Component"),
         ("p", "Table {tab:ablation} isolates each design step; every row changes one component of the row above (G2-fft "
@@ -377,8 +376,8 @@ def ch10():
               "within half a degree. When MediaPipe finds no face in the whole frame, which happens with small faces "
               "in wide shots, the page searches overlapping tiles of the frame. The same steps, repeated in Python on "
               "the 110 test videos, give video scores that correlate with the server's at 0.997 (AUC 0.929 against "
-              "0.931). The page itself, run in Microsoft Edge on the first 45 of those videos, agrees with the server "
-              "at 0.996, with a mean difference of 0.010. The "
+              "0.931). The page itself, run in Microsoft Edge on all 110 videos, agrees with the server at 0.985 "
+              "(AUC 0.908 against 0.931, mean difference 0.031). The "
               "page loads its 25 MB of model files once and then checks a 10-second video in about 2.5 seconds on a "
               "desktop computer."),
         ("fig", "apptech", FIG / "app_tech.png", "Technical-details panel: score of each face, concept contributions, suspicious faces with a chosen concept map, and the switch-off test.", 14.5),
@@ -479,12 +478,9 @@ def ch11():
             "forgeries; train students with diverse labelled data, which the extra experiments showed to be the "
             "most effective lever.",
             "**Better robustness to video codecs:** train with H.264 re-encoding and codec-aware frequency features.",
-            "**Explanations:** replace the unlearnable concept, add concepts for diffusion artefacts, and run a user "
-            "study of the plain-language interface.",
+            "**Explanations and calibration:** replace the unlearnable concept, add concepts for diffusion artefacts, "
+            "fit the verdict limits on a more varied pool of real videos, and run a user study of the interface.",
             "**Fairness and security:** measure error rates across demographic groups and test robustness to "
             "adversarial perturbations.",
-            "**Publication:** submit the IEEE paper, which now includes the full-FF++ and DeeperForensics results.",
-            "**Calibration for new sources:** fit the verdict limits on a larger, more varied pool of real videos, "
-            "or let the application learn them from user-confirmed examples.",
         ]),
     ]

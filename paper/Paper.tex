@@ -742,8 +742,8 @@ a browser and stays in the lab version. The page finds faces with the MediaPipe 
 instead of S3FD. We fitted a linear map from its landmark extent to the S3FD box on 365 frames of 61 test videos
 (median error of the crop side 2.9\%, eye-levelling angle within 0.48$^\circ$) and search overlapping tiles of the
 frame when the whole frame gives no face. Repeating these steps in Python on the 110 test videos gives video
-scores that correlate with the server's at 0.997 (AUC 0.929 against 0.931); the page itself, run in a browser on the
-first 45 of those videos, agrees with the server at 0.996 (mean absolute difference 0.010). After a one-time download of about 25\,MB of model files, a check
+scores that correlate with the server's at 0.997 (AUC 0.929 against 0.931); the page itself, run in a browser on all 110 videos, agrees with the
+server at 0.985 (AUC 0.908 against 0.931, mean absolute difference 0.031). After a one-time download of about 25\,MB of model files, a check
 of a 10-second video takes about 2.5\,s on a desktop CPU.
 
 % =====================================================================================================

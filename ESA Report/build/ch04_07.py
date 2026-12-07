@@ -405,14 +405,17 @@ def ch7():
               "the teacher. It is exported to ONNX (opset 18) through the torch.export-based exporter. The exported model "
               "matches PyTorch to within 2 × 10⁻⁶; the legacy exporter differed by about 2 logits and was not used."),
         ("h2", "Video-Level Inference and Calibration"),
-        ("p", "For a video, 32 evenly spaced frames are sampled, and the largest face in each frame is detected with the "
-              "SFD detector, rotated so that the eyes are level, and cropped at 1.02 times the detection box (the ratio "
-              "measured on training crops). Head yaw and pitch are estimated from the 68 landmarks [@fan]. Faces whose "
+        ("p", "For a video, 32 frames are taken at the positions used for the training crops and decoded in order. The "
+              "largest face in each frame is detected with the SFD detector, rotated so that the eyes are level, and "
+              "cropped at 0.93 times the detection box, the ratio measured on 85 training crops matched to their source "
+              "frames. Head yaw and pitch are estimated from the 68 landmarks [@fan]. Faces whose "
               "pose lies outside the range covered by 99.8% of FF++ training faces are kept for display but excluded "
               "from the verdict, because such poses produced false alarms on real phone videos. The video probability "
               "is the mean of the remaining face probabilities after temperature scaling [@guo] (Equation "
-              "{eq:temp}). The fitted temperatures are 1.04 for the teacher and 1.66 for the student. The verdict "
-              "is 'Likely real' below 0.35, 'Can't tell' between 0.35 and 0.65, and 'Likely fake' above 0.65."),
+              "{eq:temp}). For the deployed full-FF++ models the fitted temperatures are 1.16 for the teacher and 1.39 for "
+              "the student. The verdict limits are chosen for each model on DFD (Section 10.12) and shown on the page "
+              "as 0.35 and 0.65: 'Likely real' below the first, 'Can't tell' between them and 'Likely fake' above the "
+              "second."),
         ("h2", "Explainability Subsystem"),
         ("p", "Because the decision is computed from concept scores, three kinds of explanation come directly from the "
               "forward pass: (i) the contribution of each concept to the logit, (ii) the concept's spatial map, and (iii) "

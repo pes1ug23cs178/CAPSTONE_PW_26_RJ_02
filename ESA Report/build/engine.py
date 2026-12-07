@@ -261,6 +261,16 @@ class Report:
 
     def new_section(self):
         # section 0 holds the front matter (no header/footer); every chapter starts a new section
+        last = self.doc.paragraphs[-1] if self.doc.paragraphs else None
+        if last is not None and not last.text.strip() and not last._p.xpath(".//w:drawing"):
+            # an empty spacer (e.g. after a table that fills the page) would otherwise spill onto a blank page
+            pf = last.paragraph_format
+            pf.space_before = pf.space_after = Pt(0)
+            pf.line_spacing = Pt(1)
+            for r in last.runs:
+                r.font.size = Pt(1)
+            mark = last._p.get_or_add_pPr()
+            rpr = OxmlElement("w:rPr"); sz = OxmlElement("w:sz"); sz.set(qn("w:val"), "2"); rpr.append(sz); mark.append(rpr)
         sec = self.doc.add_section(WD_SECTION.NEW_PAGE)
         for old in sec._sectPr.findall(qn("w:pgNumType")):  # add_section copies the previous section's settings
             sec._sectPr.remove(old)
@@ -328,7 +338,11 @@ class Report:
             p.paragraph_format.space_after = Pt(2)
             add_text(p, f"{i}.  " + self.resolve(it))
 
-    def _fig(self, label, path, caption, width_cm=15.5):
+    def _fig(self, label, path, caption, width_cm=15.5, max_h_cm=12.5):
+        from PIL import Image
+        with Image.open(path) as im:  # tall images (screenshots, diagrams) are limited in height
+            w, h = im.size
+        width_cm = min(width_cm, max_h_cm * w / h)
         p = self.doc.add_paragraph()
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
         p.paragraph_format.keep_with_next = True
@@ -359,7 +373,7 @@ class Report:
                     for r in cp.runs:
                         r.bold = True
                     set_cell_shading(cell, "E7E9EE")
-                if i < len(rows):  # keep rows together with the caption where possible
+                if i < min(len(rows), 2):  # caption, header and first rows stay together; long tables may split
                     cp.paragraph_format.keep_with_next = True
         # repeat header row on page breaks
         trPr = t.rows[0]._tr.get_or_add_trPr()
