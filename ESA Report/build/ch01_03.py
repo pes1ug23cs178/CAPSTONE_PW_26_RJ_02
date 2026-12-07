@@ -2,6 +2,11 @@
 from data import R
 
 
+def _full_cdf():
+    from ch10_11 import _fauc
+    return _fauc("f1_grace_dct_full", "celebdf_test")
+
+
 def abstract():
     f1c, f1d = R.val("F1", "Celeb-DF"), R.val("F1", "DFD")
     b1x, f1x = R.val("B1", "Cross-dataset"), R.val("F1", "Cross-dataset")
@@ -11,10 +16,11 @@ def abstract():
         "face-forgery detector built for generalisation, robustness and built-in explanation. A CLIP ViT-L/14 backbone "
         "adapted with LoRA is fused with a JPEG-aligned DCT frequency branch, and every decision passes through ten named "
         "forensic concepts that are learned from self-blended training images whose synthesis recipe supplies the labels.",
-        f"A 4.7-million-parameter student, distilled from the teacher on degraded frames, runs on a CPU in about 4 ms per "
+        f"A 4.7-million-parameter distilled student runs on a CPU in about 4 ms per "
         f"face. Trained on FaceForensics++ and tested on unseen DFD and Celeb-DF v2 under a leak-free protocol, the final "
         f"model reaches video AUCs of {f1d:.3f} and {f1c:.3f} (cross-dataset mean {f1x:.3f} against {b1x:.3f} for a Swin-B "
-        f"baseline). A plain-language web application presents each verdict with its evidence.",
+        f"baseline). Retrained on the full FaceForensics++ release, it reaches {_full_cdf():.3f} on Celeb-DF. A public "
+        f"plain-language web application explains each verdict.",
     ]
 
 
@@ -132,8 +138,9 @@ def ch2():
         ("h2", "Scope, Assumptions and Constraints"),
         ("bul", [
             "Visual frames only; one face per frame (the largest detected face).",
-            "Training data is the c23 (light compression) version of FF++ available on the project machine, which contains "
-            "Deepfakes, Face2Face and FaceSwap manipulations (NeuralTextures and FaceShifter are absent).",
+            "The main study trains on the c23 (light compression) copy of FF++ first available on the project machine, "
+            "which contains Deepfakes, Face2Face and FaceSwap manipulations only. The full c23 release with all five "
+            "manipulation types was obtained later and used to retrain the main models (Section 10.11).",
             "All selection decisions (checkpoints, thresholds, the choice of final model) use FF++ validation data only. "
             "Test sets are used once, for reporting.",
             "Compute: one workstation GPU (NVIDIA RTX 4500 Ada, 24 GB) in the department lab.",

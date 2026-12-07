@@ -51,18 +51,20 @@ def save(fig, name):
 
 def context_deployment():
     fig, ax = canvas(16, 9.4)
-    ax.text(3, 91, "Online: inference (one workstation)", fontsize=10, weight="bold", color=EDGE["blue"])
+    ax.text(3, 91, "Online: inference (Hugging Face CPU Space, or the lab workstation)", fontsize=10, weight="bold",
+            color=EDGE["blue"])
     ax.text(3, 43, "Offline: training and evaluation (same workstation, RTX 4500 Ada 24 GB)", fontsize=10, weight="bold",
             color=EDGE["orange"])
     u = box(ax, 3, 66, 22, 18, "User", ["web browser", "uploads a photo or", "short video"], "grey")
-    g = box(ax, 36, 60, 34, 28, "GRACE web app (Gradio)", ["app/app.py: plain-language result page",
-                                                            "app/pipeline.py: frames, face crop,", "head-pose filter, scoring, report",
-                                                            "REST endpoints: /check /clear /rescore", "/overlay_concept /overlay_opacity"], "blue")
-    c = box(ax, 82, 72, 36, 16, "Careful check (GPU)", ["final teacher F1, PyTorch", "CLIP ViT-L/14 + LoRA + DCT + concepts"], "blue")
-    q = box(ax, 82, 52, 36, 16, "Quick check (CPU)", ["S3 student, ONNX Runtime", "EfficientNet-B0, 4.7 M params"], "blue")
-    r = box(ax, 128, 60, 30, 26, "release/ and cache/", ["teacher checkpoint + temperature", "student ONNX + thresholds",
-                                                         "teacher outputs index", "(nearest training faces)"], "grey")
-    arrow(ax, (u[0] + u[2], 78), (g[0], 78), "HTTP :7860")
+    g = box(ax, 36, 60, 34, 28, "GRACE web app (FastAPI)", ["app/web: page (HTML, CSS, JS)",
+                                                             "app/server.py: API, upload checks",
+                                                             "app/jobs.py: queue per check type",
+                                                             "app/pipeline.py: frames, face crop,", "pose filter, scoring, report"], "blue")
+    c = box(ax, 82, 72, 36, 16, "Careful check", ["teacher F1h-full, PyTorch", "CLIP ViT-L/14 + LoRA + DCT + concepts"], "blue")
+    q = box(ax, 82, 52, 36, 16, "Quick check (CPU)", ["S3fh student, ONNX Runtime", "EfficientNet-B0, 4.7 M params"], "blue")
+    r = box(ax, 128, 60, 30, 26, "Model files", ["Hugging Face model repo", "grace-cap/grace-deepfake-models",
+                                                 "checkpoints, ONNX, temperatures,", "verdict band cuts"], "grey")
+    arrow(ax, (u[0] + u[2], 78), (g[0], 78), "HTTPS")
     arrow(ax, (g[0], 69), (u[0] + u[2], 69))
     ax.text((u[0] + u[2] + g[0]) / 2, 66.5, "verdict,\nclues, report", ha="center", va="top", fontsize=8, color=MUTED)
     arrow(ax, (g[0] + g[2], 80), (c[0], 80))
@@ -70,8 +72,8 @@ def context_deployment():
     arrow(ax, (r[0], 80), (c[0] + c[2], 80), dashed=True)
     arrow(ax, (r[0], 66), (q[0] + q[2], 60), dashed=True)
 
-    d = box(ax, 3, 14, 24, 22, "Datasets (read-only)", ["FaceForensics++ c23", "DeepFakeDetection (DFD)", "Celeb-DF v2",
-                                                         "aligned 224x224 face crops"], "grey")
+    d = box(ax, 3, 14, 24, 22, "Datasets (read-only)", ["FaceForensics++ c23", "(reduced and full)", "DFD, Celeb-DF v2,",
+                                                         "DeeperForensics-1.0", "224x224 face crops"], "grey")
     s = box(ax, 36, 14, 24, 22, "Leak-free splits", ["official FF++ split", "official Celeb-DF test list", "DFD test only",
                                                       "overlap tests (pytest)"], "orange")
     t = box(ax, 69, 14, 26, 22, "Training", ["train.py (teachers)", "distill.py (students)", "self-blended images",
@@ -82,17 +84,17 @@ def context_deployment():
                                                  "experiments.csv"], "orange")
     for a_, b_ in [(d, s), (s, t), (t, e), (e, rel)]:
         arrow(ax, (a_[0] + a_[2], 24), (b_[0], 24))
-    arrow(ax, (rel[0] + rel[2] / 2, rel[1] + rel[3]), (r[0] + r[2] / 2, r[1]), "make_release.py", dashed=True)
+    arrow(ax, (rel[0] + rel[2] / 2, rel[1] + rel[3]), (r[0] + r[2] / 2, r[1]), "release upload", dashed=True)
     save(fig, "hld_context_deployment.png")
 
 
 def layered():
     fig, ax = canvas(16, 10.5)
     layers = [
-        ("Presentation layer", "blue", ["Gradio page: upload card, verdict card, clue cards, next steps",
+        ("Presentation layer", "blue", ["web page (app/web): upload card, progress, verdict card, clue cards, next steps",
                                         "technical panel (timeline, concept maps, re-score)", "downloadable HTML report"]),
-        ("Application layer", "blue", ["app/pipeline.py: sample_frames, FaceCropper, head_pose / pose_ok",
-                                       "QuickEngine (ONNX) / DeepEngine (PyTorch), analyse(), band()",
+        ("Application layer", "blue", ["app/server.py (FastAPI) + app/jobs.py (queues, limits); app/pipeline.py: FaceCropper",
+                                       "QuickEngine (ONNX) / DeepEngine (PyTorch), analyse(), to_display(), band()",
                                        "explain/: concept_maps, contributions, intervene, retrieval, video_cues"]),
         ("Model layer", "orange", ["GraceDetector: ClipLoraBackbone + DCTBranch + GatedFusion + ConceptHead + ConceptDecision",
                                    "StudentDetector (EfficientNet-B0), SwinDetector (baseline), DomainHead (ablations)",
@@ -163,22 +165,22 @@ def class_diagram():
 
 def sequence():
     fig, ax = canvas(16, 11.5)
-    actors = ["User", "Gradio UI", "run_analysis", "FaceCropper", "Engine\n(Deep / Quick)", "Result builder"]
+    actors = ["User", "Web page", "Server + queue", "FaceCropper", "Engine\n(Deep / Quick)", "Result builder"]
     xs = [13, 40, 67, 94, 121, 148]
     for x, a in zip(xs, actors):
         box(ax, x - 11, 104, 22, 9, a, (), "blue" if a != "User" else "grey", title_size=9)
         ax.plot([x, x], [104, 4], color=LINE, lw=0.9, linestyle=(0, (3, 3)))
     msgs = [
         (0, 1, "upload file, choose check type, click Check"),
-        (1, 2, "/check(file, mode)"),
-        (2, 2, "validate type and size; sample 32 frames"),
+        (1, 2, "POST /api/check -> job ID; page polls the job"),
+        (2, 2, "check type by content, size; queue; sample frames"),
         (2, 3, "crop_with_pose(frame) x 32"),
         (3, 2, "224x224 aligned faces + yaw, pitch"),
         (2, 4, "run(faces)"),
         (4, 2, "prob, concepts, maps, contributions per face"),
-        (2, 2, "drop extreme poses; mean prob; band()"),
-        (2, 5, "hero_html, reasons_html, build_report"),
-        (5, 1, "verdict card, 3 clue cards, report file"),
+        (2, 2, "drop extreme poses; mean prob; to_display(); band()"),
+        (2, 5, "verdict_data, clues_data, technical_data"),
+        (5, 1, "JSON result: verdict, 3 clues, details"),
         (1, 0, "page updates; technical panel on demand"),
     ]
     y = 98

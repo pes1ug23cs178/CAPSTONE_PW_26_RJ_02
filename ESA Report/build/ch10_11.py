@@ -63,6 +63,82 @@ def _metric(model, metric):
     return float("nan")
 
 
+FULL = [("b1_swin_full", "B1-full", "b1_swin"), ("c1_clip_lora_full", "C1-full", "c1_clip_lora"),
+        ("c2_clip_sbi_full", "C2-full", "c2_clip_sbi"), ("f1_grace_dct_full", "F1-full", "f1_grace_dct"),
+        ("f1h_grace_dct_h264_full", "F1h-full", "f1h_grace_dct_h264"),
+        ("s3f_kd_f1full", "S3f (student of F1-full)", "s3_kd_full"),
+        ("s3fh_kd_f1hfull_h264", "S3fh (student of F1h-full)", "s3hh_kd_f1h_h264")]
+
+
+def _rob_full():
+    a = pd.concat([pd.read_csv(RES / "fullff" / f) for f in
+                   ("robustness_full.csv", "robustness_full_student.csv", "robustness_full_student_h264.csv")])
+    return a.drop_duplicates(["run", "split", "degrade"])
+
+
+def _fauc(model, split, degrade="clean"):
+    """Seed-mean video AUC of a full-FF++ model (or a reduced student evaluated in robustness_full_student*)."""
+    a = _rob_full()
+    x = a[(a.model == model) & (a.split == split) & (a.degrade == degrade)].video_auc
+    return float(x.mean()) if len(x) else float("nan")
+
+
+def _fcross(model, degrade="clean"):
+    return (_fauc(model, "dfd_test", degrade) + _fauc(model, "celebdf_test", degrade)) / 2
+
+
+def _fullff_test(model):
+    import json
+    vals = [json.loads(f.read_text())["video_auc"] for f in REPO.glob(f"runs/{model}_s[0-9]*_*/metrics_fullff_test.json")]
+    return sum(vals) / len(vals) if vals else float("nan")
+
+
+def _reduced_cross(cfg):
+    a, b = R.seed_mean(cfg, "dfd_test_video_auc")[0], R.seed_mean(cfg, "celebdf_test_video_auc")[0]
+    return (a + b) / 2
+
+
+def _pair(comp, split="cross", cond="clean"):
+    t = pd.read_csv(RES / "fullff" / "paper_stats_fullff_pairs.csv")
+    r = t[(t.comparison == comp) & (t.split == split) & (t.condition == cond)].iloc[0]
+    return f"{r['diff']:+.3f} (95% CI {r.ci_low:+.3f} to {r.ci_high:+.3f})"
+
+
+def _full_rows():
+    rows = []
+    for cfg, name, parent in FULL:
+        rows.append([name, f"{_fullff_test(cfg):.3f}", f"{_fauc(cfg, 'dfd_test'):.3f}", f"{_fauc(cfg, 'celebdf_test'):.3f}",
+                     f"{_fauc(cfg, 'dfo_test'):.3f}", f"{_fcross(cfg):.3f}", f"{_reduced_cross(parent):.3f}"])
+    return rows
+
+
+def _full_rob_rows():
+    conds = ["clean", "jpeg:30", "down:0.25", "h264:28", "h264:34", "h264:40"]
+    return [[name] + [f"{_fcross(cfg, c):.3f}" for c in conds] for cfg, name, _ in FULL]
+
+
+def _app_rows():
+    c = pd.read_csv(RES / "fullff" / "app_crop_summary.csv")
+    rows = []
+    for m in ("F1h-full", "F1-full", "S3fh", "F1 (v1)", "S3 (v1)"):
+        o, n = c[(c.model == m) & (c.crop == "old")].iloc[0], c[(c.model == m) & (c.crop == "new")].iloc[0]
+        rows.append([m, f"{o.auc:.3f}", f"{n.auc:.3f}", f"{o.real_flagged:.0%}", f"{n.real_flagged:.0%}",
+                     f"{n.fake_flagged:.0%}"])
+    return rows
+
+
+def _band_rows():
+    e = pd.read_csv(RES / "fullff" / "app_bands_eval.csv")
+    e = e[e.model == "f1h_grace_dct_h264_full"]
+    names = {"fullff_test": "FF++ test", "dfd_test": "DFD (chose the cuts)", "celebdf_test": "Celeb-DF", "dfo_test": "DFO"}
+    rows = []
+    for split in ("fullff_test", "dfd_test", "celebdf_test", "dfo_test"):
+        f, d = e[(e.split == split) & (e.rule == "fixed")].iloc[0], e[(e.split == split) & (e.rule == "dfd_cuts")].iloc[0]
+        rows.append([names[split], f"{f.real_called_fake:.0%}", f"{d.real_called_fake:.0%}", f"{f.fake_called_fake:.0%}",
+                     f"{d.fake_called_fake:.0%}"])
+    return rows
+
+
 def ch10():
     v = R.val
     b1x, c1x, c2x, g1x, g2x, gfx = (v(m, "Cross-dataset") for m in ("B1", "C1", "C2", "G1", "G2", "G2-fft"))
@@ -212,17 +288,87 @@ def ch10():
               "be read in this light."),
         ("tab", "leak", "A Phase-2 checkpoint: its reported (leaky) validation accuracy and its scores on the leak-free splits.",
          leak[0], leak[1:], [2.0, 3.0, 3.0, 2.8, 2.6, 3.6]),
+        ("h2", "Training on the Full FF++ Release"),
+        ("p", "Near the end of the project the complete FF++ c23 release became available: 720 training videos for the "
+              "real class and for each of five manipulation methods, including NeuralTextures [@neuraltextures] and "
+              "FaceShifter [@faceshifter], which the earlier copy did not have. Section 10.9 had already pointed to "
+              "training data as the strongest lever, so five recipes were trained again on the full release with "
+              "three seeds each (B1, C1, C2, F1 and F1h). Nothing but the data changed. Each batch keeps the earlier "
+              "proportions of real faces, self-blends and forgeries, and the forgery part is shared equally among the "
+              "five methods. A third unseen test set was added at the same time: DeeperForensics-1.0 (DFO) [@dfo]. "
+              "Its fakes place new faces on FF++ videos, so only the 140 fakes made on FF++ test videos are used, "
+              "with those 140 original videos as the real class. The two students were also distilled again from the "
+              "new teachers on the new data (S3f from F1-full, S3fh from F1h-full with H.264 inputs)."),
+        ("tab", "fullff", "Models trained on the full FF++ release: video AUC, mean of three seeds. The last column is the "
+                          "cross-dataset AUC of the same recipe trained on the earlier, reduced FF++ copy.",
+         ["Model", "FF++ test (5 methods)", "DFD", "Celeb-DF", "DFO", "Cross-dataset", "Reduced FF++"],
+         _full_rows(), [4.4, 2.2, 1.8, 1.9, 1.8, 2.4, 2.5]),
+        ("bul", [
+            f"**More data helped every model, mostly on Celeb-DF.** F1 moved from "
+            f"{R.seed_mean('f1_grace_dct', 'celebdf_test_video_auc')[0]:.3f} to {_fauc('f1_grace_dct_full', 'celebdf_test'):.3f} "
+            f"on Celeb-DF and C1 from {R.seed_mean('c1_clip_lora', 'celebdf_test_video_auc')[0]:.3f} to "
+            f"{_fauc('c1_clip_lora_full', 'celebdf_test'):.3f}. On DFD the picture differs: C1 gained while F1 lost a "
+            f"little ({_pair('F1-full - F1', 'dfd')}).",
+            f"**On clean video the order of the two best models changed.** C1-full now has the highest cross-dataset "
+            f"AUC ({_fcross('c1_clip_lora_full'):.3f}). F1-full minus C1-full is {_pair('F1-full - C1-full')}, an interval "
+            f"that includes zero; F1h-full minus C1-full is {_pair('F1h-full - C1-full')}. Both gaps come from DFD.",
+            f"**DeeperForensics is easy for every CLIP-based model** (all at 0.983 or above). F1h-full is the best at "
+            f"{_fauc('f1h_grace_dct_h264_full', 'dfo_test'):.3f}, ahead of C1-full by {_pair('F1h-full - C1-full', 'dfo')}. "
+            f"The Swin-B baseline stays far behind ({_fauc('b1_swin_full', 'dfo_test'):.3f}).",
+        ]),
+        ("tab", "fullrob", "Cross-dataset video AUC (DFD and Celeb-DF) of the full-FF++ models under degradations, mean of "
+                           "three seeds.",
+         ["Model", "Clean", "JPEG 30", "Down 0.25", "H.264 28", "H.264 34", "H.264 40"], _full_rob_rows(),
+         [4.6, 2.0, 2.0, 2.1, 2.1, 2.1, 2.1]),
+        ("p", f"The robustness result of the reduced study carries over (Table {{tab:fullrob}}). Under JPEG quality 30, "
+              f"F1-full keeps {_fcross('f1_grace_dct_full', 'jpeg:30'):.3f} against "
+              f"{_fcross('c1_clip_lora_full', 'jpeg:30'):.3f} for C1-full, a gain of {_pair('F1-full - C1-full', 'cross', 'jpeg30')}. "
+              f"Under H.264 the model trained with H.264 frames is the best at every level: F1h-full reaches "
+              f"{_fcross('f1h_grace_dct_h264_full', 'h264:28'):.3f}, {_fcross('f1h_grace_dct_h264_full', 'h264:34'):.3f} and "
+              f"{_fcross('f1h_grace_dct_h264_full', 'h264:40'):.3f} at CRF 28, 34 and 40, against "
+              f"{_fcross('c1_clip_lora_full', 'h264:28'):.3f}, {_fcross('c1_clip_lora_full', 'h264:34'):.3f} and "
+              f"{_fcross('c1_clip_lora_full', 'h264:40'):.3f} for C1-full. Its own H.264 training adds "
+              f"{_pair('F1h-full - F1-full', 'cross', 'h26434')} over F1-full at CRF 34. Most videos shared online are "
+              f"H.264 files, so F1h-full was chosen for the application even though it gives up about 0.01 on clean "
+              f"video."),
+        ("p", f"The new students improve on the old ones on clean video: S3fh gains {_pair('S3fh - S3')} cross-dataset "
+              f"AUC over S3 and {_pair('S3fh - S3', 'dfo')} on DFO. They remain far below their teachers "
+              f"({_fcross('s3fh_kd_f1hfull_h264'):.3f} against {_fcross('f1h_grace_dct_h264_full'):.3f}), and S3f is "
+              f"less robust than S3 to H.264 and downscaling, which is why the application uses S3fh. The overall lesson "
+              f"of the extra experiments is confirmed: what the models are trained on matters more than how they are "
+              f"built, and the concept bottleneck should be valued for its explanations and its robustness rather than "
+              f"for clean accuracy."),
         ("h2", "Application Evaluation"),
-        ("p", "The application was checked on six held-out files: three fakes and two reals assembled from test-split "
-              "face crops of FF++, DFD and Celeb-DF, and one image without a face (Table {tab:appcheck}). The Careful "
-              "check gave the correct verdict on all five videos in 4–5 seconds each. The Quick check found all three "
-              "fakes but called one real FF++ video 'inconclusive' and one real Celeb-DF video 'likely fake'. The "
-              "student scores that Celeb-DF video as fake on the dataset's own crops as well, so this is a weakness of "
-              "the student, not of the application. For this reason the Careful check is the default. The image "
-              "without a face was rejected with a clear message. Figure {fig:apptech} shows the technical panel."),
-        ("tab", "appcheck", "Application check on held-out files.", app[0][:5] + [app[0][-1]],
-         [r[:5] + [r[-1]] for r in app[1:]], [6.2, 1.6, 2.6, 2.2, 1.6, 2.0]),
-        ("fig", "apptech", FIG / "app_tech.png", "Technical-details panel: probability, timeline, concept maps, contributions, switch-off test and nearest training faces.", 14.5),
+        ("p", "The application went through three kinds of tests. The web server has 18 automated tests that cover a full "
+              "check, wrong and oversized files, a full queue, one running check per visitor, the rate limit, cancelling, "
+              "the time limit and the expiry of results. A browser test drives the page in Microsoft Edge and passes all "
+              "21 of its checks, from the progress card to the phone layout. A load test with eight visitors at once "
+              "(five Careful and three Quick checks) finished every check within 43 seconds on the lab GPU while "
+              "training was running."),
+        ("p", "Two problems were found by running real test videos through the application code, not just through the "
+              "evaluation scripts. The first concerned the face crop. The first version of the application cropped the "
+              "face at 1.02 times the detector box and jumped straight to frame positions, which is inexact in H.264 "
+              "files. The training crops use 0.93 times the box and frames read in order. Table {tab:appcrop} compares "
+              "the two settings on 110 test videos (40 real and 70 fake from FF++ and DFO). With the training crop, the "
+              "Quick check wrongly calls fewer real videos fake, and the Careful models are unchanged."),
+        ("tab", "appcrop", "Application code on 110 test videos: video AUC and the share of videos scored 0.65 or more, with the first crop (1.02, seeking) and the training crop (0.93, in order).",
+         ["Model", "AUC, first crop", "AUC, training crop", "Real called fake, first", "Real called fake, training", "Fake called fake, training"],
+         _app_rows(), [3.0, 2.3, 2.5, 3.0, 3.1, 3.1]),
+        ("p", "The second problem concerned the verdict bands. The page turns the video score into one of three verdicts. "
+              "With fixed limits at 0.35 and 0.65, F1h-full called more than half of the real Celeb-DF videos likely "
+              "fake, even though it ranks Celeb-DF videos well (AUC 0.949). Real videos from a source the model has not "
+              "seen simply receive higher scores than real FF++ videos. The limits are therefore set separately for "
+              "each model on DFD, which is never used for training: 'likely fake' starts where only 5% of DFD real "
+              "videos lie above, and 'likely real' ends where 90% of DFD fakes lie above. The page rescales the score so "
+              "that these limits appear at 0.35 and 0.65. Table {tab:appbands} shows the effect on the other test sets."),
+        ("tab", "appbands", "F1h-full verdicts with fixed limits and with limits chosen on DFD (share of videos called 'likely fake').",
+         ["Test set", "Real, fixed", "Real, DFD limits", "Fake, fixed", "Fake, DFD limits"], _band_rows(),
+         [4.6, 2.9, 3.2, 2.9, 3.4]),
+        ("p", "On Celeb-DF the share of real videos called fake falls from 57% to 16%, while 92% of the fakes are still "
+              "called fake; on DFO no real video is called fake. The price is a wider 'can't tell' band, which is the "
+              "honest answer for a video the model is unsure about. Figure {fig:apptech} shows the technical panel of "
+              "the final application."),
+        ("fig", "apptech", FIG / "app_tech.png", "Technical-details panel: score of each face, concept contributions, suspicious faces with a chosen concept map, and the switch-off test.", 14.5),
         ("h2", "Discussion"),
         ("tab", "hyp", "Outcome of the hypotheses of Section 2.3.",
          ["Hypothesis", "Evidence", "Outcome"],
@@ -234,7 +380,8 @@ def ch10():
         ("p", "Four lessons stand out. First, the evaluation protocol mattered more than any model change: the Phase-2 "
               "numbers were inflated by leakage, and only a strict protocol makes the comparisons above meaningful. "
               "Second, the strongest generalisation came from the backbone (CLIP with LoRA) and from data diversity "
-              "(X1), not from adversarial domain alignment, which was neutral or harmful in all five variants tried. "
+              "(X1 and the full FF++ release), not from adversarial domain alignment, which was neutral or harmful in "
+              "all five variants tried. "
               "Third, a concept bottleneck can be made both accurate and genuinely explanatory, provided the residual "
               "path is penalised strongly enough. Fourth, the claims that did not survive (distillation improving "
               "accuracy, patch-level DANN, unsupervised adaptation) were found only because every important comparison "
@@ -276,8 +423,12 @@ def ch11():
               f"manipulated regions far better than Grad-CAM or attention rollout. A 4.7 M-parameter student runs in "
               f"about 4 ms per face on a CPU and inherits the teacher's explanations. A further experiment showed that "
               f"adding a second labelled source (DFD) raises Celeb-DF AUC to {x1c:.3f}, more than any architectural "
-              f"change. The system is delivered as a plain-language web application with the full technical evidence "
-              f"available on demand, backed by 242 automated tests and browser and API checks."),
+              f"change, and retraining on the full FF++ release raised the Celeb-DF AUC of every model. With full "
+              f"data, plain CLIP with LoRA matches the concept model on clean video, while the H.264-trained concept "
+              f"model (F1h-full) is the most robust to video compression and the best on DeeperForensics-1.0. The "
+              f"system is delivered as a plain-language web application, served from a free Hugging Face Space so "
+              f"that it does not depend on the lab computer, with the full technical evidence available on demand and "
+              f"260 automated tests behind it."),
         ("h2", "Utility of the Work"),
         ("bul", [
             "**Media verification and journalism:** a quick, explained first opinion on a suspicious clip, with a "
@@ -290,9 +441,13 @@ def ch11():
         ]),
         ("h2", "Limitations"),
         ("bul", [
-            "The FF++ copy available lacks NeuralTextures and FaceShifter and has few Face2Face and FaceSwap videos. "
-            "Only two unseen datasets were tested, and both predate diffusion-based face synthesis.",
-            "Strong H.264 re-encoding (CRF 40) still reduces cross-dataset AUC to about 0.64 for every model.",
+            "Most of the study used a reduced FF++ copy; the full release was used only for the five main recipes "
+            "and the students. The three unseen test sets contain face swaps and reenactments that predate "
+            "diffusion-based face synthesis.",
+            "Strong H.264 re-encoding (CRF 40) still lowers cross-dataset AUC to about 0.72 even for the best model.",
+            "The verdict limits of the application are chosen on DFD; real videos from new sources still receive "
+            "higher scores than real FF++ videos, so some real videos are reported as 'likely fake'.",
+            "The free public host has no GPU, so a Careful check there is much slower than in the lab.",
             "Concept labels come from a synthetic recipe. One concept (irregular boundary) is not learnable, and "
             "deletion tests show that the teacher also uses evidence outside the marked region.",
             "The system is visual and frame-based. Audio and temporal modelling, part of the original multimodal "
@@ -305,14 +460,16 @@ def ch11():
             "**Multimodal integration:** add an audio-visual branch, for example lip-speech synchronisation, whose "
             "evidence enters the concept bottleneck as additional named concepts (Section 5.7).",
             "**Temporal modelling:** learn from sequences of frames to capture flicker and identity drift directly.",
-            "**Broader and newer data:** the full FF++ (all methods, c23 and c40), DFDC [@dfdc] and DF40 [@df40], "
-            "including diffusion-based forgeries; train students with diverse labelled data, which the extra "
-            "experiments showed to be the most effective lever.",
+            "**Broader and newer data:** FF++ c40, DFDC [@dfdc] and DF40 [@df40], including diffusion-based "
+            "forgeries; train students with diverse labelled data, which the extra experiments showed to be the "
+            "most effective lever.",
             "**Better robustness to video codecs:** train with H.264 re-encoding and codec-aware frequency features.",
             "**Explanations:** replace the unlearnable concept, add concepts for diffusion artefacts, and run a user "
             "study of the plain-language interface.",
             "**Fairness and security:** measure error rates across demographic groups and test robustness to "
             "adversarial perturbations.",
-            "**Publication:** complete the IEEE paper draft with the final results on the official Celeb-DF list.",
+            "**Publication:** submit the IEEE paper, which now includes the full-FF++ and DeeperForensics results.",
+            "**Calibration for new sources:** fit the verdict limits on a larger, more varied pool of real videos, "
+            "or let the application learn them from user-confirmed examples.",
         ]),
     ]

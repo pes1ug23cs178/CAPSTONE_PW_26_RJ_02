@@ -124,47 +124,57 @@ def appendix_a():
 def appendix_b():
     return [
         ("unnumbered", "Appendix B: User Manual", "B"),
-        ("h2", "Installation"),
+        ("h2", "Using the Online Version"),
+        ("p", "Open https://huggingface.co/spaces/grace-cap/grace-deepfake-check in a web browser. Nothing needs to be "
+              "installed. The free host goes to sleep after two days without visitors; the first visit after that "
+              "wakes it, which takes about a minute. The page in Figure {fig:empty} then appears."),
+        ("h2", "Running It on a Lab Computer"),
         ("num", [
-            "Install Python 3.12 and, for the Careful check, an NVIDIA driver with CUDA 12.8 support.",
+            "Install Python 3.12 and, for a fast Careful check, an NVIDIA driver with CUDA 12.8 support.",
             "In the project folder, install the dependencies: `pip install -r requirements.txt`.",
-            "Make sure the release folder contains the teacher checkpoint, the student ONNX model and the calibration files "
-            "(created by `python scripts/make_release.py`).",
+            "Start the server: `powershell -ExecutionPolicy Bypass -File scripts\\start_server.ps1 -Local`. Add `-Hf` "
+            "on a computer without the run folders to download the models from Hugging Face.",
+            "Open http://127.0.0.1:8000 in a web browser.",
         ]),
-        ("h2", "Starting the Application"),
-        ("p", "On Windows, set `TORCHDYNAMO_DISABLE=1` (needed by the face-alignment library) and run `python app/app.py`. "
-              "Open http://127.0.0.1:7860 in a web browser. The page in Figure {fig:empty} appears."),
         ("fig", "empty", FIG / "app_empty.png", "Start page: upload area, type of check and the Check button.", 14.0),
         ("h2", "Checking a Photo or Video"),
         ("num", [
-            "Drag a photo (JPG, PNG, WEBP, BMP) or a video (MP4, MOV, AVI, MKV, WEBM; up to 200 MB) into the upload area, "
-            "or click it to choose a file.",
+            "Drag a photo (JPG, PNG, WEBP) or a video (MP4, MOV, AVI, MKV, WEBM; up to 50 MB online, 200 MB in the lab) "
+            "into the upload area, or click it to choose a file.",
             "Choose the type of check. **Careful check (recommended)** uses the most accurate model and needs a GPU; "
             "**Quick check** runs on any computer but makes more mistakes.",
-            "Click **Check this file**. A 10-second video takes about 3–5 seconds.",
+            "Click **Check this file**. The page shows the upload, then your place in line if others are waiting, "
+            "then the current step ('Finding faces · 12 of 32'). In the lab a video takes a few seconds; on the free "
+            "online host a Careful check takes longer. **Cancel** stops the check.",
             "Read the verdict card: *Likely fake*, *Can't tell* or *Looks real*, with the 'How sure are we?' scale and "
             "the number of face views used.",
             "Read the clue cards under 'Why we think so'. The orange glow shows where on the face each clue was found.",
             "Use **Save this result** to download a report, or **Check another file** to start again.",
         ]),
         ("h2", "Technical Details for Experts"),
-        ("p", "Open 'Show technical details (for experts)' to see the calibrated probability and the model used, the "
+        ("p", "Open 'Show technical details' to see the score and the model used, the "
               "score of every face over time, the concept maps of the most suspicious faces (choose the concept and the "
               "overlay opacity), the contribution of each concept, a switch-off test that re-scores the video with chosen "
-              "concepts removed, the three most similar training faces, and the full HTML report with the file's "
-              "SHA-256 hash."),
+              "concepts removed, and the full HTML report with the file's SHA-256 hash. In the lab version the three "
+              "most similar training faces are also shown; the online version hides them because the datasets may not "
+              "be redistributed."),
         ("h2", "Troubleshooting"),
         ("tab", "trouble", "Common messages and what to do.",
          ["Message or problem", "What to do"],
          [["'Choose a file first'", "Upload a file before pressing Check."],
           ["'We can't read this file type'", "Convert the file to MP4 (video) or JPG/PNG (photo)."],
-          ["'This file is too large'", "Upload a file under 200 MB or a shorter clip."],
+          ["'This file is too large'", "Upload a shorter clip (limit 50 MB online, 200 MB in the lab)."],
+          ["'We're busy right now'", "Many people are checking files; try again in a minute."],
+          ["'Please wait a moment': a check is already running", "Wait for it to finish or press Cancel."],
+          ["'Please wait a moment': 10 checks in 10 minutes", "Wait the time shown; each visitor may run 10 checks in 10 minutes."],
           ["'We couldn't find a face'", "Use a clip in which a face is clearly visible and facing the camera."],
           ["Verdict is 'Can't tell' because faces are turned", "Use a clip with a more frontal view of the face."],
-          ["Page does not open", "Check that app/app.py is running and that port 7860 is free."]],
+          ["Page does not open (lab)", "Check that start_server.ps1 is still running and that port 8000 is free."],
+          ["Online page shows 'Building' or 'Sleeping'", "Wait about a minute and reload."]],
          [6.4, 10.6]),
         ("h2", "Using the API"),
-        ("p", "The same analysis is available programmatically, for example with the gradio_client package: "
-              "`Client(\"http://127.0.0.1:7860/\").predict(handle_file(path), \"Careful check (recommended)\", "
-              "\"Blend strength\", 0.45, api_name=\"/check\")`. The endpoints are listed in Table {tab:api}."),
+        ("p", "The same analysis is available programmatically. Submit a file with "
+              "`curl -F file=@clip.mp4 -F mode=Deep http://127.0.0.1:8000/api/check`, which returns a job ID, then "
+              "read `GET /api/jobs/<id>` until its status is 'done'; the result is in the same JSON. The endpoints are "
+              "listed in Table {tab:api}."),
     ]

@@ -93,34 +93,40 @@ def ch4():
           ["FR-7", "Report frame and video AUC, EER, accuracy, precision, recall and F1 per test set", "evaluate.py metrics files"],
           ["FR-8", "Evaluate under JPEG, downscaling and H.264 degradations", "results/robustness.csv"],
           ["FR-9", "Produce concept maps, contributions, interventions, Grad-CAM and attention-rollout maps", "Explanation metrics table"],
-          ["FR-10", "Accept an image or video upload, analyse up to 32 frames, and return a calibrated verdict with an inconclusive band", "App check on 6 held-out files"],
-          ["FR-11", "Show the clues behind the verdict in plain language and the technical details on demand", "Browser test (14 checks)"],
+          ["FR-10", "Accept an image or video upload, analyse up to 32 frames, and return a calibrated verdict with an inconclusive band", "App check on 6 files; 110 test videos through the app code"],
+          ["FR-11", "Show the clues behind the verdict in plain language and the technical details on demand", "Browser test (21 checks)"],
           ["FR-12", "Provide a downloadable HTML report with the file's SHA-256 hash", "Browser test: download"],
-          ["FR-13", "Expose the analysis as HTTP API endpoints", "gradio_client test of all endpoints"]],
+          ["FR-13", "Expose the analysis as HTTP API endpoints", "18 API tests (FastAPI test client)"],
+          ["FR-14", "Serve several visitors at once: queue checks, show the place in line, limit checks per visitor", "API tests; 8 simultaneous visitors"]],
          [1.5, 10.3, 5.2]),
         ("h2", "Non-Functional Requirements"),
         ("tab", "nfr", "Non-functional requirements with the measured outcome.",
          ["ID", "Category", "Requirement", "Measured outcome"],
          [["NFR-1", "Performance", "Quick check under 10 ms per face on a CPU", f"{s3['cpu_onnx_latency_ms_bs1']:.1f} ms per face (ONNX, 4 threads)"],
-          ["NFR-2", "Performance", "A 10 s video analysed in under 30 s (Quick) and 60 s (Careful)", "3–5 s per 32-frame video in both modes"],
+          ["NFR-2", "Performance", "A 10 s video analysed in under 30 s (Quick) and 60 s (Careful)", "5–8 s per 32-frame video on the lab GPU"],
           ["NFR-3", "Accuracy", "Cross-dataset video AUC above the Swin-B baseline", f"F1 {R.auc('F1', 'Cross-dataset')} vs B1 {R.auc('B1', 'Cross-dataset')}"],
           ["NFR-4", "Robustness", "Graceful degradation under JPEG quality 30", f"F1 {R.auc('F1', 'jpeg:30', '3. Robust')} at JPEG 30"],
           ["NFR-5", "Explainability", "Most of the decision explained by named concepts", "Concept share about 0.8 for F1"],
           ["NFR-6", "Reliability", "Invalid input never crashes the app; a clear message is shown", "No-face, wrong type, oversize tested"],
           ["NFR-7", "Usability", "Verdict understandable without technical knowledge; works at phone width", "Plain-language page; no horizontal scroll at 390 px"],
-          ["NFR-8", "Privacy", "Media processed locally; nothing uploaded to third parties", "Local server on 127.0.0.1"],
+          ["NFR-8", "Privacy", "An upload is kept only for its own check; no third-party services", "File deleted when the check ends; result after 30 min"],
           ["NFR-9", "Reproducibility", "Every number traceable to a run, commit and seed", "experiments.csv; frozen code snapshots"],
-          ["NFR-10", "Maintainability", "Modular code with automated tests", "242 automated tests"]],
+          ["NFR-10", "Maintainability", "Modular code with automated tests", "260 automated tests"],
+          ["NFR-11", "Availability", "A fixed public address that does not depend on the lab computer", "Hugging Face Space (free CPU)"]],
          [1.6, 2.6, 6.4, 6.4]),
         ("h2", "External Interface Requirements"),
         ("h3", "User Interface"),
-        ("p", "A single web page served by Gradio [@gradio]. It contains an upload area, a choice between a Careful and a "
-              "Quick check, a verdict card, clue cards, a 'what you can do now' section, and a collapsible technical "
-              "panel (Section 7.6, Appendix B)."),
+        ("p", "A single web page written in plain HTML, CSS and JavaScript and served by the application's own server. It "
+              "holds an upload area, a choice between a Careful and a Quick check, a progress card that shows the "
+              "place in line and the current step, a verdict card, clue cards, a 'what you can do now' section and a "
+              "collapsible technical panel (Section 7.6, Appendix B). An earlier version of the page was built with "
+              "Gradio [@gradio]; it was replaced because its public links expired and its queue handled long checks "
+              "from several visitors poorly."),
         ("h3", "Software Interfaces"),
-        ("p", "The application exposes five HTTP endpoints through Gradio's API: /check, /clear, /rescore, /overlay_concept "
-              "and /overlay_opacity (Table {tab:api}). Models are loaded through PyTorch [@pytorch] and ONNX Runtime "
-              "[@onnxruntime]; nearest-neighbour evidence uses a FAISS index [@faiss]."),
+        ("p", "The server is written with FastAPI and offers a small JSON API (Table {tab:api}): a check is submitted, "
+              "its job is polled until it finishes, and the overlay, re-score and report calls work on the stored "
+              "result. Models are loaded through PyTorch [@pytorch] and ONNX Runtime [@onnxruntime]; in the lab, "
+              "nearest-neighbour evidence uses a FAISS index [@faiss]."),
         ("h3", "Hardware Interfaces"),
         ("p", "The system needs no special hardware beyond a CUDA GPU for training and for the Careful check. Video decoding "
               "and H.264 re-encoding use the FFmpeg binary bundled with imageio-ffmpeg."),
@@ -128,7 +134,9 @@ def ch4():
         ("p", "Table {tab:data} lists the face-crop data used. Each crop is a 224 × 224 RGB image of an aligned face. "
               "FF++ is used at the c23 compression level; on the project machine it contains only part of the original "
               "Face2Face and FaceSwap videos, which the sampler compensates for by balancing batches across method and "
-              "class. " + __import__("data").cdf_note()),
+              "class. The full FF++ c23 release (720 training videos per class and manipulation type) and the "
+              "DeeperForensics-1.0 test split (140 fakes on FF++ test videos and the 140 matching originals) were "
+              "added at the end of the project for the experiments of Section 10.11. " + __import__("data").cdf_note()),
         ("tab", "data", "Face-crop data per split (videos and crops).",
          ["Split", "Method", "Class", "Videos", "Crops"], _counts_rows(), [3.2, 4.6, 2.4, 3.0, 3.8]),
         ("h2", "Hardware and Software Requirements"),
@@ -139,8 +147,8 @@ def ch4():
           ["Memory / storage", "64 GB RAM; about 200 GB of datasets and caches", "8 GB RAM; about 1.5 GB of model files"],
           ["Operating system", "Windows 11 Pro", "Windows, Linux or macOS"],
           ["Language and frameworks", "Python 3.12, PyTorch 2.11 (CUDA 12.8), timm, OpenCLIP, PEFT", "Python 3.12, PyTorch or ONNX Runtime"],
-          ["Libraries", "face-alignment, OpenCV, FAISS, pandas, scikit-learn, matplotlib, pytest", "Gradio 6, OpenCV, face-alignment"],
-          ["Tools", "Git, VS Code, FFmpeg (imageio-ffmpeg)", "A web browser"]],
+          ["Libraries", "face-alignment, OpenCV, FAISS, pandas, scikit-learn, matplotlib, pytest", "FastAPI, uvicorn, OpenCV, face-alignment"],
+          ["Tools", "Git, VS Code, FFmpeg (imageio-ffmpeg)", "A web browser; Docker (Hugging Face Space)"]],
          [3.6, 7.0, 6.4]),
     ]
 
@@ -167,8 +175,9 @@ def ch5():
         ("p", "Figure {fig:context} shows the two halves of the system. Offline, the training and evaluation pipeline turns "
               "the datasets into leak-free splits, trains and evaluates models, and packages the selected teacher and "
               "student into a release folder. Online, the web application loads the released models and serves users "
-              "through a browser. Both halves run on the same workstation; the online half can also run on a CPU-only "
-              "machine with the student alone."),
+              "through a browser. The online half reads its model files from the project's Hugging Face model "
+              "repository, so it runs either on the lab workstation or, without a GPU, in a free Hugging Face Docker "
+              "Space that gives the demonstration a fixed public address."),
         ("fig", "context", FIG / "hld_context_deployment.png", "System context and deployment view.", 16.5),
         ("h2", "Layered Architecture"),
         ("p", "The software is organised in five layers (Figure {fig:layers}). Each layer depends only on the layers "
@@ -187,7 +196,7 @@ def ch5():
           ["Distillation", "Teacher cache and student training on degraded inputs", "scripts/cache_teacher.py, data/teacher_cache.py, distill.py"],
           ["Evaluation", "Metrics, robustness grid, calibration, figures", "evaluate.py, scripts/eval_all.py, calibrate.py"],
           ["Explanation", "Concept maps, interventions, Grad-CAM, rollout, retrieval, video cues", "explain/*.py, scripts/explain_eval.py"],
-          ["Application", "Face cropping, pose filter, engines, result page, report, API", "app/pipeline.py, app/app.py"],
+          ["Application", "Web page, API server, job queue, face cropping, pose filter, engines, report", "app/web/, app/server.py, app/jobs.py, app/pipeline.py, app/render.py"],
           ["Orchestration", "Job queue, code snapshots, tables, release", "queue_runner.py, scripts/run_snapshot.py, make_tables.py"]],
          [3.3, 7.2, 6.5]),
         ("h2", "Data Flow"),
@@ -300,28 +309,34 @@ def ch6():
           ["video_cues", "Concept flicker over time and identity drift of the CLIP class token"]],
          [5.2, 11.8]),
         ("h2", "Application Module"),
-        ("p", "The application is split into a pipeline that has no user-interface code (app/pipeline.py) and a "
-              "presentation layer (app/app.py). Figure {fig:sequence} shows the sequence of calls for one analysis."),
+        ("p", "The application has four parts. app/pipeline.py does the analysis and contains no web code; "
+              "app/render.py turns an analysis into plain-language text, images and a report; app/jobs.py holds the "
+              "queues and limits; app/server.py is the FastAPI server that checks uploads and answers the page. "
+              "Figure {fig:sequence} shows the sequence of calls for one analysis."),
         ("fig", "sequence", FIG / "lld_sequence_app.png", "Sequence diagram of one analysis request.", 16.0),
         ("tab", "lld_app", "Application module: main classes and functions.",
          ["Class / function", "Responsibility"],
-         [["sample_frames(path, n=32)", "Evenly spaced frames from a video (OpenCV)"],
-          ["FaceCropper.crop_with_pose", "SFD face detection, eye-level rotation, 224 × 224 crop (margin 1.02 × box), yaw and pitch from landmarks"],
+         [["sample_frames(path, n=32)", "The 32 frames chosen by the training rule, decoded in order (OpenCV)"],
+          ["FaceCropper.crop_with_pose", "SFD face detection, eye-level rotation, 224 × 224 crop (margin 0.93 × box, as in training), yaw and pitch from landmarks"],
           ["pose_ok(yaw, pitch)", "True if the pose lies inside the 0.1st–99.9th percentile range of FF++ training faces"],
           ["QuickEngine", "Student via ONNX Runtime on the CPU; concept weights read from a JSON file"],
           ["DeepEngine", "Final teacher on the GPU (PyTorch), with class-token features for retrieval"],
           ["analyse(path, engine, cropper)", "Runs the pipeline and returns an Analysis (faces, probability, verdict, messages)"],
+          ["to_display(p, cuts)", "Maps the model's video score so that its band cuts, chosen on DFD, fall on 0.35 and 0.65"],
           ["band(p)", "Likely real (p < 0.35), Can't tell (0.35–0.65), Likely fake (≥ 0.65)"],
-          ["hero_html, reasons_html", "Plain-language verdict card and the three clue cards"],
-          ["build_report", "Self-contained HTML report with hash, timeline, maps and contributions"]],
+          ["JobManager", "One first-in, first-out queue and worker pool per check type; limits, cancel, time limit, expiry"],
+          ["verdict_data, clues_data", "Plain-language verdict and the three clue cards as JSON for the page"],
+          ["report_html", "Self-contained HTML report with hash, timeline, maps and contributions"]],
          [5.0, 12.0]),
         ("tab", "api", "HTTP API endpoints of the application.",
          ["Endpoint", "Inputs", "Outputs"],
-         [["/check", "file, check type, concept name, overlay opacity", "Verdict card, clue cards, technical views, report file"],
-          ["/clear", "–", "Empty page state"],
-          ["/rescore", "check type, concepts to switch off", "Re-scored probability and verdict"],
-          ["/overlay_concept", "concept name, opacity", "Gallery of suspicious faces with that concept's map"],
-          ["/overlay_opacity", "concept name, opacity", "Same gallery with a new opacity"]],
+         [["POST /api/check", "file, check type", "Job ID (202), or a message if the file or the load is refused"],
+          ["GET /api/jobs/{id}", "–", "Status, place in line, current step; the result when finished"],
+          ["POST /api/jobs/{id}/cancel", "–", "Stops the check"],
+          ["POST /api/jobs/{id}/overlay", "concept, opacity", "Suspicious faces with that concept's map"],
+          ["POST /api/jobs/{id}/rescore", "concepts to switch off", "Re-scored value and verdict"],
+          ["GET /api/jobs/{id}/report", "–", "HTML report file"],
+          ["GET /api/config, /api/health", "–", "Offered check types and limits; model and queue state"]],
          [3.4, 6.4, 7.2]),
         ("h2", "Data Structures and File Formats"),
         ("tab", "formats", "Main files and their formats.",
