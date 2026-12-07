@@ -54,7 +54,7 @@ s3fh = _fcross("s3fh_kd_f1hfull_h264")
 # ---------------------------------------------------------------- charts
 def chart_robust(path: Path):
     plt.rcParams.update({"font.family": "Arial", "font.size": 11})
-    fig, ax = plt.subplots(figsize=(6.4, 2.3))
+    fig, ax = plt.subplots(figsize=(6.8, 2.0))
     conds = [("clean", "Clean"), ("jpeg", "JPEG q30"), ("h34", "H.264 CRF 34"), ("h40", "H.264 CRF 40")]
     cols = ["#9AA0A6", "#5BC0DE", "#E8741A", "#B4410E"]
     w = 0.2
@@ -108,7 +108,8 @@ def html() -> str:
 <style>
 @page {{ size: 420mm 297mm; margin: 0; }}
 * {{ box-sizing: border-box; }}
-body {{ margin: 0; width: 420mm; height: 297mm; font-family: Arial, Helvetica, sans-serif; color: #1A1A1A; background: #fff; }}
+html, body {{ overflow: hidden; }}
+body {{ margin: 0; width: 420mm; height: 296mm; font-family: Arial, Helvetica, sans-serif; color: #1A1A1A; background: #fff; }}
 .head {{ display: flex; height: 41mm; margin: 7mm 9mm 0; }}
 .logo {{ width: 40mm; border: 0.5mm solid #1A1A1A; display: flex; align-items: center; justify-content: center; background: #fff; }}
 .logo img {{ height: 33mm; }}
@@ -116,8 +117,9 @@ body {{ margin: 0; width: 420mm; height: 297mm; font-family: Arial, Helvetica, s
 .band h1 {{ margin: 0 0 1.4mm; font-size: 7.6mm; letter-spacing: 0.15mm; line-height: 1.15; }}
 .band .sub {{ font-size: 4.4mm; font-weight: bold; color: #FFC58A; margin-bottom: 1.6mm; }}
 .band p {{ margin: 0; font-size: 3.9mm; font-weight: bold; letter-spacing: 0.35mm; line-height: 1.35; }}
-.cols {{ display: grid; grid-template-columns: 1fr 1fr 1fr; margin: 4mm 9mm 0; height: 238mm; }}
+.cols {{ display: grid; grid-template-columns: 1fr 1fr 1fr; margin: 4mm 9mm 0; height: 234mm; }}
 .col {{ padding: 0 4.5mm; display: flex; flex-direction: column; gap: 2.4mm; overflow: hidden; }}
+.col > * {{ flex-shrink: 0; }}
 .col + .col {{ border-left: 0.9mm solid #7F7F7F; }}
 .bar {{ border-radius: 9mm; color: #fff; font-weight: bold; text-align: center; font-size: 5.2mm; padding: 3.1mm 0; letter-spacing: 0.2mm; }}
 .blue {{ background: {BLUE}; }} .green {{ background: {GREEN}; }} .purple {{ background: {PURPLE}; }}
@@ -283,9 +285,9 @@ img.fig {{ width: 100%; display: block; }}
     <text class="d" x="324" y="425">copies score, clues and maps;</text>
     <text class="d" x="324" y="441">runs on a CPU or in a browser</text>
   </svg>
-  <div class="cap">Purple: the explanation path. The verdict is computed from the 10 clues, so the clues are the explanation.</div>
+  <div class="cap">Purple boxes: the verdict is computed from the 10 clues, so the clues are the explanation.</div>
   <img class="fig" src="{rob}" alt="Robustness chart" style="margin-top:1mm">
-  <div class="cap">Accuracy on unseen datasets as the test videos are compressed harder.</div>
+  <div class="cap">Accuracy on unseen datasets as test videos are compressed harder.</div>
   <div class="bar purple">CONCLUSION AND FUTURE WORK</div>
   <div class="stats">
     <div class="stat"><b>{red_f1:.3f}</b><span>unseen-data AUC of GRACE vs {red_b1:.3f} for Swin-B (reduced FF++)</span></div>
@@ -293,8 +295,7 @@ img.fig {{ width: 100%; display: block; }}
     <div class="stat"><b>{s3_ms:.1f} ms</b><span>per face for the 4.7 M-parameter student on a CPU</span></div>
   </div>
   <ul>
-    <li>Leak-free testing corrected the Phase-2 accuracy; more varied training data helped more than any model change.</li>
-    <li>GRACE matches the strongest baseline on clean video, is the most robust under compression and explains each verdict with named clues.</li>
+    <li>GRACE matches the strongest baseline on clean video, is the most robust under compression and explains each verdict; more varied data helped more than any model change.</li>
     <li><b>Future work:</b> audio and lip-sync clues (multimodal), frame sequences, diffusion-made faces, a user study.</li>
     <li><b>Applications:</b> newsroom verification, digital forensics, content moderation.</li>
   </ul>
@@ -311,14 +312,19 @@ def main():
     with sync_playwright() as p:
         b = p.chromium.launch(channel="msedge", headless=True)
         pg = b.new_page()
+        pg.emulate_media(media="print")
+        pg.set_viewport_size({"width": 1588, "height": 1123})
         pg.goto(page.as_uri(), wait_until="networkidle")
         pg.wait_for_timeout(800)
         over = pg.evaluate("[...document.querySelectorAll('.col')].map(c => c.scrollHeight - c.clientHeight)")
         pg.pdf(path=str(OUT_PDF), width="420mm", height="297mm", print_background=True, prefer_css_page_size=True)
-        pg.set_viewport_size({"width": 1588, "height": 1123})
         pg.screenshot(path=str(HERE / "poster_preview.png"), full_page=False)
         b.close()
-    print("written", OUT_PDF, "| column overflow (px, should be <= 0):", over)
+    from pypdf import PdfReader
+    pages = len(PdfReader(str(OUT_PDF)).pages)
+    print("written", OUT_PDF, "| pages:", pages, "| column overflow (px, should be <= 0):", over)
+    if pages != 1 or max(over) > 0:
+        sys.exit("poster does not fit on one page")
 
 
 if __name__ == "__main__":
