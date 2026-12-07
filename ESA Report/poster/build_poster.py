@@ -2,7 +2,7 @@
 
 python "ESA Report/poster/build_poster.py"
 Every number is read from the results files. Charts are drawn with matplotlib (SVG), the page is HTML, and Microsoft
-Edge (Playwright) prints it to ESA Report/output/PW26_RJ_02_Poster_A3.pdf. Team photographs are left as empty frames.
+Edge (Playwright) prints it to ESA Report/output/PW26_RJ_02_Poster_A3.pdf. Team photographs come from ESA Report/poster/photos/ (kept out of git).
 """
 from __future__ import annotations
 
@@ -100,9 +100,15 @@ def html() -> str:
     f1, f1h, c1, b1 = (N[c] for c in ("f1_grace_dct_full", "f1h_grace_dct_h264_full", "c1_clip_lora_full", "b1_swin_full"))
     rows = "".join(f"<tr><td>{name}</td><td>{N[c]['dfd']:.3f}</td><td>{N[c]['cdf']:.3f}</td><td>{N[c]['dfo']:.3f}</td>"
                    f"<td>{N[c]['h34']:.3f}</td></tr>" for c, name in FULL)
-    team = [("Charan L", "PES1UG23CS159"), ("Deepak S N", "PES1UG23CS178"), ("Samrudh N Shindhe", "PES1UG23CS508"),
-            ("Samarth Gowda G M", "PES1UG23CS502"), ("Dr. Jyothi R", "Guide, Associate Professor")]
-    photos = "".join(f'<div class="ph"><div class="frame"></div><b>{n}</b><span>{s}</span></div>' for n, s in team)
+    team = [("Charan L", "PES1UG23CS159", "charan"), ("Deepak S N", "PES1UG23CS178", "deepak"),
+            ("Samrudh N Shindhe", "PES1UG23CS508", "samrudh"), ("Samarth Gowda G M", "PES1UG23CS502", "samarth"),
+            ("Dr. Jyothi R", "Guide, Associate Professor", "guide")]
+
+    def face(key: str) -> str:
+        f = HERE / "photos" / f"{key}.jpg"   # 480 x 600 crops, eyes level, same face size (not in git)
+        return f'<img src="{b64(f, "image/jpeg")}" alt="">' if f.exists() else ""
+    photos = "".join(f'<div class="ph"><div class="frame">{face(k)}</div><b>{n}</b><span>{s}</span></div>'
+                     for n, s, k in team)
     return f"""<!doctype html><html><head><meta charset="utf-8"><title>PW26_RJ_02 Poster</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
@@ -149,8 +155,9 @@ img.fig {{ width: 100%; display: block; }}
 .demo {{ display: flex; gap: 3mm; align-items: center; background: #F1F8E4; border-radius: 3mm; padding: 2mm 3mm; font-size: 3.5mm; }}
 #qr {{ width: 25mm; height: 25mm; flex: none; }} #qr img, #qr canvas {{ width: 25mm !important; height: 25mm !important; }}
 .authors h3 {{ margin: 0 0 1.5mm; font-size: 4.2mm; }}
-.photos {{ display: grid; grid-template-columns: repeat(5, 1fr); gap: 2mm; text-align: center; font-size: 2.9mm; }}
-.ph .frame {{ height: 34mm; border: 0.4mm dashed #9AA0A6; border-radius: 2mm; margin-bottom: 1mm; background: #FAFAFA; }}
+.photos {{ display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2mm; text-align: center; font-size: 2.9mm; }}
+.ph .frame {{ width: 100%; aspect-ratio: 4 / 5; margin: 0 0 1mm; border: 0.4mm solid #9AA0A6; border-radius: 2mm; overflow: hidden; background: #FAFAFA; }}
+.ph .frame img {{ width: 100%; height: 100%; object-fit: cover; display: block; }}
 .ph b {{ display: block; font-size: 3mm; }} .ph span {{ color: #555; }}
 .foot {{ text-align: center; font-size: 3.1mm; color: #555; margin-top: 1mm; }}
 </style></head><body>
