@@ -133,6 +133,7 @@ img.fig {{ width: 100%; display: block; }}
 .stats {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 2.2mm; }}
 .stat {{ background: #F4F1FA; border-radius: 3mm; padding: 1.4mm 1.6mm; text-align: center; }}
 .stat b {{ display: block; font-size: 5.4mm; color: #5E35B1; }} .stat span {{ font-size: 2.9mm; line-height: 1.2; display: block; }}
+.archsvg {{ width: 100%; display: block; }}
 .arch {{ display: flex; flex-direction: column; gap: 0.8mm; font-size: 3.2mm; line-height: 1.25; }}
 .arow {{ display: flex; gap: 1.6mm; }}
 .box {{ flex: 1; border: 0.35mm solid #9575CD; border-radius: 2.2mm; padding: 1.1mm 2mm; background: #FAF8FE; }}
@@ -217,26 +218,72 @@ img.fig {{ width: 100%; display: block; }}
 </div>
 <div class="col">
   <div class="bar purple">SYSTEM ARCHITECTURE</div>
-  <div class="arch">
-    <div class="arow"><div class="box"><b>Input</b>photo or video → 32 frames → face found, eye-levelled, cropped to 224×224</div></div>
-    <div class="arrow">▼</div>
-    <div class="arow">
-      <div class="box"><b>CLIP ViT-L/14 + LoRA</b>frozen backbone, 1.6 M trained weights</div>
-      <div class="box"><b>DCT branch</b>8×8 block frequencies, as in JPEG / H.264</div>
-    </div>
-    <div class="arrow">▼</div>
-    <div class="arow">
-      <div class="box hl"><b>Concept head (10 clues)</b>a score and a map per clue</div>
-      <div class="box"><b>Gated fusion</b>mixes both feature streams</div>
-    </div>
-    <div class="arrow">▼</div>
-    <div class="arow"><div class="box hl"><b>Decision</b>fake score = weighted sum of the 10 clues + small residual; switching a clue off changes the score exactly</div></div>
-    <div class="arrow">▼</div>
-    <div class="arow">
-      <div class="box"><b>Video verdict</b>mean over front-facing faces; limits set on held-out data</div>
-      <div class="box"><b>Student (EfficientNet-B0)</b>copies score, clues and maps; runs on CPU or in a browser</div>
-    </div>
-  </div>
+  <svg class="archsvg" viewBox="0 0 600 452" xmlns="http://www.w3.org/2000/svg" font-family="Arial, Helvetica, sans-serif">
+    <defs>
+      <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5E35B1"/></marker>
+      <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8A8F98"/></marker>
+    </defs>
+    <style>
+      .bx {{ fill:#FAF8FE; stroke:#9575CD; stroke-width:1.6; }}
+      .hl {{ fill:#EDE7F6; stroke:#5E35B1; stroke-width:2.6; }}
+      .st {{ fill:#F3F4F6; stroke:#8A8F98; stroke-width:1.6; stroke-dasharray:6 4; }}
+      .t {{ font-size:16px; font-weight:bold; fill:#311B92; }}
+      .d {{ font-size:13px; fill:#333; }}
+      .l {{ font-size:12.5px; fill:#5E35B1; font-style:italic; }}
+      .a {{ stroke:#5E35B1; stroke-width:2; fill:none; marker-end:url(#ar); }}
+      .ad {{ stroke:#8A8F98; stroke-width:2; fill:none; stroke-dasharray:6 4; marker-end:url(#ag); }}
+      .n {{ font-size:13px; font-weight:bold; fill:#fff; }}
+    </style>
+    <!-- 1 input -->
+    <rect class="bx" x="4" y="2" width="592" height="52" rx="10"/>
+    <circle cx="26" cy="28" r="12" fill="#7E57C2"/><text class="n" x="26" y="33" text-anchor="middle">1</text>
+    <text class="t" x="46" y="24">Input face</text>
+    <text class="d" x="46" y="43">photo or video → 32 frames → face found, eyes levelled, cropped to 224 × 224</text>
+    <path class="a" d="M150,54 L150,82"/><path class="a" d="M450,54 L450,82"/>
+    <!-- 2 encoders -->
+    <rect class="bx" x="4" y="84" width="288" height="62" rx="10"/>
+    <circle cx="26" cy="106" r="12" fill="#7E57C2"/><text class="n" x="26" y="111" text-anchor="middle">2</text>
+    <text class="t" x="46" y="108">CLIP ViT-L/14 + LoRA</text>
+    <text class="d" x="46" y="128">frozen backbone, 1.6 M trained weights</text>
+    <rect class="bx" x="308" y="84" width="288" height="62" rx="10"/>
+    <circle cx="330" cy="106" r="12" fill="#7E57C2"/><text class="n" x="330" y="111" text-anchor="middle">3</text>
+    <text class="t" x="350" y="108">DCT frequency branch</text>
+    <text class="d" x="350" y="128">8 × 8 blocks, as in JPEG and H.264</text>
+    <!-- arrows to row 3 -->
+    <path class="a" d="M110,146 L110,184"/><text class="l" x="118" y="171">patch tokens</text>
+    <path class="a" d="M240,146 C240,166 380,160 380,184"/><text class="l" x="388" y="176">image feature</text>
+    <path class="a" d="M520,146 L520,184"/><text class="l" x="528" y="171">frequency</text>
+    <!-- 3 concept head / fusion -->
+    <rect class="hl" x="4" y="186" width="288" height="62" rx="10"/>
+    <circle cx="26" cy="208" r="12" fill="#5E35B1"/><text class="n" x="26" y="213" text-anchor="middle">4</text>
+    <text class="t" x="46" y="210">Concept head: 10 clues</text>
+    <text class="d" x="46" y="230">a score and a face map for each clue</text>
+    <rect class="bx" x="308" y="186" width="288" height="62" rx="10"/>
+    <circle cx="330" cy="208" r="12" fill="#7E57C2"/><text class="n" x="330" y="213" text-anchor="middle">5</text>
+    <text class="t" x="350" y="210">Gated fusion</text>
+    <text class="d" x="350" y="230">mixes the two feature streams</text>
+    <!-- arrows to decision -->
+    <path class="a" d="M148,248 L148,284"/><text class="l" x="156" y="272">10 clue scores</text>
+    <path class="a" d="M452,248 L452,284"/><text class="l" x="460" y="272">small residual</text>
+    <!-- 6 decision -->
+    <rect class="hl" x="4" y="286" width="592" height="56" rx="10"/>
+    <circle cx="26" cy="314" r="12" fill="#5E35B1"/><text class="n" x="26" y="319" text-anchor="middle">6</text>
+    <text class="t" x="46" y="308">Decision: fake score = Σ (weight × clue) + small residual</text>
+    <text class="d" x="46" y="330">switching a clue off changes the score by exactly its share</text>
+    <!-- outputs -->
+    <path class="a" d="M148,342 L148,380"/>
+    <path class="ad" d="M452,342 L452,380"/><text class="l" x="460" y="366" fill="#8A8F98">distillation</text>
+    <rect class="hl" x="4" y="382" width="288" height="66" rx="10"/>
+    <circle cx="26" cy="404" r="12" fill="#5E35B1"/><text class="n" x="26" y="409" text-anchor="middle">7</text>
+    <text class="t" x="46" y="406">Verdict + explanation</text>
+    <text class="d" x="46" y="425">mean over front-facing faces;</text>
+    <text class="d" x="46" y="441">top clues glowing on the face</text>
+    <rect class="st" x="308" y="382" width="288" height="66" rx="10"/>
+    <text class="t" x="324" y="406" fill="#3A3F47">Student (EfficientNet-B0)</text>
+    <text class="d" x="324" y="425">copies score, clues and maps;</text>
+    <text class="d" x="324" y="441">runs on a CPU or in a browser</text>
+  </svg>
+  <div class="cap">Purple: the explanation path. The verdict is computed from the 10 clues, so the clues are the explanation.</div>
   <img class="fig" src="{rob}" alt="Robustness chart" style="margin-top:1mm">
   <div class="cap">Accuracy on unseen datasets as the test videos are compressed harder.</div>
   <div class="bar purple">CONCLUSION AND FUTURE WORK</div>
