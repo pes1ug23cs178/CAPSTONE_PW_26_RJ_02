@@ -21,8 +21,7 @@ def ch4():
     s3 = R.eff.set_index("model").loc["s3_kd_full"]
     return [
         ("chapter", "Project Requirements Specification"),
-        ("p", "This chapter specifies the requirements of the GRACE system in the style of a software requirements "
-              "specification. The requirements were fixed at the start of Phase 3 and refined during development; "
+        ("p", "Below are the requirements for GRACE, laid out roughly the way an SRS would lay them out. The requirements were fixed at the start of Phase 3 and refined during development; "
               "the last column of each requirement table records how the requirement was verified."),
         ("h2", "Introduction"),
         ("h3", "Purpose"),
@@ -30,10 +29,10 @@ def ch4():
               "decision in terms of named forensic concepts, and to make this capability available through a simple web "
               "application that runs either on a workstation GPU or on an ordinary CPU."),
         ("h3", "Intended Audience"),
-        ("p", "The specification is written for the project guide and evaluators, for the team members who build and test "
-              "the system, and for future students who extend it. The application itself is intended for two kinds of "
-              "users: non-expert users such as journalists, students and members of the public who want a clear answer, "
-              "and expert users such as forensic analysts and researchers who need the underlying evidence."),
+        ("p", "Readers of this chapter are our guide and the review panel, the four of us, and any later batch that picks "
+              "the code up. The app has two kinds of users. Most are not experts: a reporter, a student or a parent who "
+              "got a forwarded clip and wants a straight answer. A smaller group (forensic analysts, researchers) want "
+              "the scores and maps behind that answer."),
         ("h3", "Product Scope"),
         ("p", "The product consists of (i) a data pipeline that builds leak-free splits and synthetic training forgeries, "
               "(ii) training and distillation programs for the teacher and student models, (iii) an evaluation suite for "
@@ -116,22 +115,22 @@ def ch4():
          [1.6, 2.6, 6.4, 6.4]),
         ("h2", "External Interface Requirements"),
         ("h3", "User Interface"),
-        ("p", "A single web page written in plain HTML, CSS and JavaScript and served by the application's own server. It "
-              "holds an upload area, a choice between a Careful and a Quick check, a progress card that shows the "
-              "place in line and the current step, a verdict card, clue cards, a 'what you can do now' section and a "
-              "collapsible technical panel (Section 7.6, Appendix B). An earlier version of the page was built with "
-              "Gradio [@gradio]; it was replaced because its public links expired and its queue handled long checks "
-              "from several visitors poorly."),
+        ("p", "The interface is one page of plain HTML, CSS and JavaScript, served by our own server, with no front-end "
+              "framework. From top to bottom: the upload box, the Careful/Quick choice, a progress card (queue place and "
+              "current step), the verdict, the clue cards, 'what you can do now', and a technical panel that stays "
+              "closed until asked for (Section 7.6, Appendix B). Our first version used Gradio [@gradio]. We dropped it "
+              "because its share links died after a few days and two people running long checks at once jammed it."),
         ("h3", "Software Interfaces"),
-        ("p", "The server is written with FastAPI and offers a small JSON API (Table {tab:api}): a check is submitted, "
-              "its job is polled until it finishes, and the overlay, re-score and report calls work on the stored "
-              "result. Models are loaded through PyTorch [@pytorch] and ONNX Runtime [@onnxruntime]; in the lab, "
-              "nearest-neighbour evidence uses a FAISS index [@faiss]."),
+        ("p", "The server runs on FastAPI with a handful of JSON endpoints (Table {tab:api}). The browser posts a file, "
+              "gets a job id and polls it; once the job is done, the overlay, re-score and report endpoints read the "
+              "saved result instead of running the model again. PyTorch [@pytorch] loads the teacher, ONNX Runtime "
+              "[@onnxruntime] the student, and the lab build looks up similar training faces in a FAISS index [@faiss]."),
         ("h3", "Hardware Interfaces"),
-        ("p", "The system needs no special hardware beyond a CUDA GPU for training and for the Careful check. Video decoding "
-              "and H.264 re-encoding use the FFmpeg binary bundled with imageio-ffmpeg."),
+        ("p", "Training and the Careful check need an NVIDIA GPU with CUDA; everything else runs on an ordinary PC. We "
+              "decode video and re-encode it to H.264 with the FFmpeg build that ships inside imageio-ffmpeg, so "
+              "nothing extra has to be installed."),
         ("h2", "Data Requirements"),
-        ("p", "Table {tab:data} lists the face-crop data used. Each crop is a 224 × 224 RGB image of an aligned face. "
+        ("p", "The face crops we used are counted in Table {tab:data}; every crop is an aligned 224 × 224 RGB face. "
               "FF++ is used at the c23 compression level; on the project machine it contains only part of the original "
               "Face2Face and FaceSwap videos, which the sampler compensates for by balancing batches across method and "
               "class. The full FF++ c23 release (720 training videos per class and manipulation type) and the "
@@ -172,9 +171,9 @@ def ch5():
             "application or the evaluation suite.",
         ]),
         ("h2", "System Context and Deployment"),
-        ("p", "Figure {fig:context} shows the two halves of the system. Offline, the training and evaluation pipeline turns "
-              "the datasets into leak-free splits, trains and evaluates models, and packages the selected teacher and "
-              "student into a release folder. Online, the web application loads the released models and serves users "
+        ("p", "Figure {fig:context} shows the two halves of the system. The offline half starts from the raw datasets, cuts "
+              "them into splits with no shared source videos, trains and tests the models, and copies the chosen teacher "
+              "and student into a release folder. Online, the web application loads the released models and serves users "
               "through a browser. The online half comes in two forms. The lab version is a server on the workstation "
               "with both checks. The public version is a static page on a free Hugging Face Space: the Quick check "
               "runs inside the visitor's browser, so the page has a fixed address, needs no server of its own and "
@@ -228,25 +227,22 @@ def ch5():
           ["Three-band verdict", "Binary decision", "An explicit 'can't tell' band avoids over-confident answers"]],
          [4.6, 5.4, 7.0]),
         ("h2", "Extensibility and Scalable Multimodal Integration"),
-        ("p", "The decision layer is a linear function of named concept scores plus a small residual (Section 8.5). This "
-              "makes it the natural integration point for further evidence. An audio or audio-visual branch, for example "
-              "a lip-speech synchronisation detector, can contribute additional concepts such as 'mouth movement does not "
-              "match speech'. These enter the same bottleneck with their own weights, and the user interface lists them "
-              "next to the visual clues without any change to its logic. Because both engines implement the same "
-              "interface (a list of faces in, a list of per-face results out), a new modality or a new model can also be "
-              "added as a separate engine and combined at the video level. The experiment infrastructure is "
-              "model-agnostic: any new configuration is trained, evaluated on the same splits and degradations, and "
-              "compared with its parent automatically."),
+        ("p", "Since the final score is a weighted sum of named concepts plus a small residual (Section 8.5), new "
+              "evidence has an obvious place to go. Say we add a lip-sync checker later. Its output becomes one more "
+              "concept, 'mouth movement does not match speech', with its own weight, and the app shows it as another "
+              "clue card without any code change in the interface. There is a second route as well. Both engines take "
+              "a list of faces and return one result per face, so an audio model could sit beside them as a third engine "
+              "and be merged at the video level. On the experiment side nothing is tied to one model: a new config goes "
+              "through the same splits, the same degradations and the same comparison with its parent."),
         ("h2", "Security, Privacy and Ethical Considerations"),
         ("bul", [
-            "Uploaded media is processed locally and stored only in a temporary folder; the report records the file's "
-            "SHA-256 hash so that a result can be tied to the exact file analysed.",
-            "Results are presented as evidence with an explicit 'can't tell' band and a statement of limitations, not as "
-            "proof.",
-            "Deepfake datasets are demographically skewed, so error rates may differ between groups. This is listed as a "
-            "limitation and as future work.",
-            "A public detector can be used to tune evasive fakes. The system is intended for research and assisted "
-            "verification, not as an automated moderation tool.",
+            "Uploads stay on the machine that runs the check, in a temporary folder that is emptied when the result expires. The saved report "
+            "carries the file's SHA-256 hash, so anyone can confirm which file was checked.",
+            "The app never says 'proven fake'. It has a 'can't tell' answer and states its limits on every result page.",
+            "The people in deepfake datasets are not a balanced sample of the population, so the error rate may differ "
+            "between groups. We have not measured this yet; it is in the limitations and future work.",
+            "Anyone with access to a public detector can keep editing a fake until it passes. We see GRACE as a helper "
+            "for a person doing verification, not as something that should take down posts on its own.",
         ]),
     ]
 
@@ -254,8 +250,8 @@ def ch5():
 def ch6():
     return [
         ("chapter", "Low-Level Design"),
-        ("p", "This chapter specifies the modules introduced in Chapter 5: their classes and functions, inputs and outputs, "
-              "data structures, file formats and error handling."),
+        ("p", "Here we go one level down from Chapter 5: for each module, the main classes and functions, what goes in "
+              "and comes out, the file formats, and what happens when something fails."),
         ("h2", "Data Module"),
         ("tab", "lld_data", "Data module: main classes and functions.",
          ["Class / function", "Input", "Output / behaviour"],
@@ -268,9 +264,9 @@ def ch6():
           ["TeacherCache", "cache/teacher shards and index", "Teacher logit, z, concepts and maps per frame path"]],
          [4.2, 5.8, 7.0]),
         ("h2", "Model Module"),
-        ("p", "Figure {fig:classes} shows the main classes. GraceDetector composes five parts; the student reuses the "
-              "same concept head and decision layer on a different backbone, and the domain head is attached only in "
-              "ablation models. Table {tab:shapes} gives the tensor shapes for one 224 × 224 face."),
+        ("p", "The classes are drawn in Figure {fig:classes}. GraceDetector is built from five parts. The student keeps "
+              "the teacher's concept head and decision layer but swaps the backbone, and the domain head only exists in "
+              "the ablation models. For one 224 × 224 face, the tensor sizes are in Table {tab:shapes}."),
         ("fig", "classes", FIG / "lld_classes.png", "Class diagram of the model module.", 16.5),
         ("tab", "shapes", "Tensor shapes through the teacher and student (batch dimension omitted).",
          ["Stage", "Teacher (F1)", "Student (S3)"],
@@ -284,11 +280,12 @@ def ch6():
           ["Parameters", "306.9 M in total (1.6 M LoRA trainable in the backbone)", "4.71 M; 0.39 GFLOPs"]],
          [3.0, 7.5, 6.5]),
         ("h2", "Training and Distillation Module"),
-        ("p", "train.py builds the model and data loaders from a YAML configuration, runs warm-up followed by cosine "
-              "learning-rate decay with AdamW [@adamw] and separate learning rates for each parameter group, keeps an "
-              "exponential moving average (EMA) of the weights, evaluates the EMA weights on FF++ validation after every "
-              "epoch, and saves the best checkpoint. compute_loss() in models/losses.py combines the terms of Equation "
-              "{eq:teacherloss} and masks the concept and boundary terms for samples that have no recipe. For students, "
+        ("p", "Everything in a run comes from one YAML file, which train.py reads to build the model and loaders. "
+              "We use AdamW [@adamw] with a short warm-up and then cosine decay, and each parameter group gets its "
+              "own learning rate. An EMA copy of the weights is what gets validated on FF++ "
+              "after each epoch, and the best one is saved. The loss of Equation {eq:teacherloss} lives in "
+              "compute_loss() (models/losses.py). Real videos and FF++ fakes have no blending recipe, so their concept "
+              "and boundary terms are masked out. For students, "
               "distill.py reuses train.py with the distillation terms of Equation {eq:kdloss} and reads the teacher's "
               "outputs from TeacherCache instead of running the teacher. Before training starts, the cache is checked "
               "against a fresh forward pass on 100 random crops (maximum difference below 10⁻³)."),
@@ -371,12 +368,12 @@ def ch7():
         ("p", "This chapter describes the complete GRACE system in detail: the teacher, the student, the video-level "
               "inference, the explanation subsystem, the user interface and the experiment infrastructure."),
         ("h2", "GRACE Architecture"),
-        ("p", "Figure {fig:arch} shows the architecture. Each aligned face passes through two branches. The CLIP branch "
-              "provides a global class token and a 16 × 16 grid of patch tokens; the DCT branch provides a compact "
-              "description of the face's compression-domain statistics. A gated fusion combines the class token with the "
-              "frequency feature into a 512-dimensional vector z. A concept head turns the patch grid into ten concept "
-              "maps and scores, and the decision layer combines the concept scores, plus a small residual from z, into "
-              "the fake logit."),
+        ("p", "Figure {fig:arch} gives the overall picture. A face crop goes into two branches side by side. From CLIP we "
+              "take the class token and the 16 × 16 grid of patch tokens. The DCT branch looks at the same face the way a "
+              "JPEG encoder does and summarises its block statistics. A learned gate mixes the class token and the DCT "
+              "vector into z (512 numbers), while the concept head reads the patch grid and produces ten concept "
+              "maps and scores. The fake logit is then a weighted sum of those ten scores plus a small residual computed "
+              "from z."),
         ("fig", "arch", FIG / "grace_architecture_overview.png", "GRACE architecture. The dashed path marks training-time distillation into the student.", 14.0),
         ("h2", "Teacher Components"),
         ("h3", "Backbone"),
@@ -387,16 +384,16 @@ def ch7():
         ("p", "The luminance channel is divided into 8 × 8 blocks, and each block is transformed with the orthonormal 2-D "
               "DCT-II, the same transform that JPEG and H.264 quantise. The 64 coefficients of the 28 × 28 blocks form a "
               "64-channel image, which is log-compressed, standardised and encoded by a small convolutional network into "
-              "a 256-dimensional vector. An alternative branch based on the global 2-D FFT is used in an ablation."),
+              "a 256-dimensional vector. For the H3 ablation we swapped this for a global 2-D FFT branch."),
         ("h3", "Gated Fusion"),
-        ("p", "The class token and the frequency vector are projected to 512 dimensions. A sigmoid gate computed from both "
-              "projections decides, per dimension, how much of each to keep (Equation {eq:gate}). The mean gate value "
-              "is logged during evaluation as an indicator of how much the model relies on CLIP features."),
+        ("p", "We project both the class token and the DCT vector to 512 numbers. For each of the 512 positions a sigmoid "
+              "gate, computed from both, sets the mix (Equation {eq:gate}). We log the average gate at test time as "
+              "a rough measure of how much the model leans on CLIP."),
         ("h3", "Concept Head and Decision Layer"),
-        ("p", "A 1 × 1 convolution maps the 1024-channel patch grid to ten concept maps. Each concept score is the mean of "
-              "the top 10% of its map, so a concept is detected when a small region shows strong evidence. The decision "
-              "layer computes the logit as a weighted sum of the sigmoid concept scores plus a bias and a residual r(z) "
-              "from a small zero-initialised MLP. Penalties on r(z) and on the L1 norm of the weights keep the decision "
+        ("p", "The concept head is just a 1 × 1 convolution from the 1024-channel patch grid to ten maps. To score a "
+              "concept we average the top 10% of its map, so one strongly marked patch (a bad seam near the jaw, say) is "
+              "enough. The logit is the weighted sum of the sigmoid concept scores, a bias, and a residual r(z) from a "
+              "small MLP whose last layer starts at zero. Penalties on r(z) and on the L1 norm of the weights keep the decision "
               "concept-driven and sparse."),
         ("h2", "Student Design"),
         ("p", "The student is an EfficientNet-B0 [@efficientnet] from timm [@timm] with the same concept head (on its 7 × 7 "
@@ -426,22 +423,21 @@ def ch7():
               "Grad-CAM and attention rollout are computed for the baselines."),
         ("h2", "User Interface Design"),
         ("p", "The interface follows the 'answer first, evidence on demand' principle recommended for explainable systems "
-              "aimed at non-experts [@laylens; @dfp2e]. Figure {fig:ui} shows the result page. A verdict card gives "
-              "the answer in plain words (for example 'This video is likely fake'), a three-part 'How sure are we?' "
-              "scale, and how many views of the face were used. Below it, three clue cards show the concepts that "
-              "contributed most, each named in everyday language ('The edge around the face is uneven'), tagged as a "
-              "strong or some clue, and drawn on the face as an orange glow from that concept's map. A 'What you can do "
-              "now' card gives three practical steps. All technical views (probability, timeline, concept maps, "
-              "contribution chart, switch-off test, nearest training faces, report) are in a collapsible panel. Colours "
-              "pair blue (real) with orange (fake), which colour-blind users can distinguish, and every state is also "
-              "named in words."),
+              "aimed at non-experts [@laylens; @dfp2e]. Figure {fig:ui} is a real result page. At the top is "
+              "one sentence, such as 'This video is likely fake', with a three-step 'How sure are we?' bar and the number "
+              "of face views used. Under that come the three concepts that pushed the score most, written the way a "
+              "person would say them ('The edge around the face is uneven'), each marked 'strong' or 'some' and painted "
+              "on the face as an orange glow. Then three things the user can do next. The probability, timeline, "
+              "concept maps, contribution chart, switch-off test, nearest training faces and report all sit in a panel "
+              "that is closed by default. We used blue for real and orange for fake because that pair still works for "
+              "colour-blind users, and every colour also has a word next to it."),
         ("fig", "ui", FIG / "app_result.png", "Result page of the application for a fake test video (Careful check).", 13.0),
         ("h2", "Experiment Infrastructure and Reproducibility"),
-        ("p", "All experiments were run by a dependency-aware job queue (Figure {fig:workflow}). Each job freezes a copy "
-              "of the code before it starts, so later edits cannot change a running experiment. It trains or evaluates "
-              "one configuration with one seed and appends a row to experiments.csv with the commit, seed, GPU hours, "
-              "best epoch and test results. A failed job is marked as such, its dependants are blocked, and the queue "
-              "continues with independent work, so experiments ran unattended without wasting GPU time. Tables and "
+        ("p", "We ran every experiment through a small job queue that knows which jobs depend on which (Figure "
+              "{fig:workflow}). A job snapshots the code when it starts, which meant we could keep editing while it ran. "
+              "One job is one config with one seed; at the end it adds a line to experiments.csv (commit, seed, GPU "
+              "hours, best epoch, test scores). If a job crashes, the jobs waiting on it are held back and the queue moves "
+              "on to something else. This let the GPU work through nights and weekends with nobody watching. Tables and "
               "figures are generated from the result files by scripts, never typed by hand."),
         ("fig", "workflow", FIG / "sys_experiment_workflow.png", "Experiment workflow from queue to tables and release.", 16.5),
     ]

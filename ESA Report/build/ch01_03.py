@@ -40,11 +40,12 @@ def ch1():
               "manipulations or datasets they did not see during training. They also tend to rely on fine high-frequency "
               "traces that disappear when a video is re-compressed by a social-media platform."),
         ("h2", "Motivation"),
-        ("p", "Three practical gaps motivate this project. First, **generalisation**: a detector is useful only if it works on "
-              "videos from sources other than its training set. Second, **robustness**: real videos are resized and "
-              "re-encoded at low bitrates, so a detector must tolerate JPEG and H.264 compression. Third, **explanation**: a "
-              "single fake probability gives an investigator or an ordinary user no reason to trust or question the "
-              "result. Heatmaps produced after training show where a model looked, but not what it found, and they are "
+        ("p", "We started from three problems we kept running into. A detector that scores well on its own test set is "
+              "of little use if it breaks on clips from somewhere else, and in practice the clip almost always comes from "
+              "somewhere else (**generalisation**). Videos that reach people have usually been shrunk and re-saved by a "
+              "phone or a social-media site, often more than once, which wipes out much of the fine detail detectors "
+              "depend on (**robustness**). And a bare number such as 0.87 tells a journalist nothing about what to look "
+              "at or whether to believe it (**explanation**). Heatmaps produced after training show where a model looked, but not what it found, and they are "
               "not guaranteed to reflect the computation that produced the score [@tsigos; @gradcam]."),
         ("p", "A fourth, methodological motivation emerged during this phase. When the project's earlier pipeline was "
               "audited, its very high validation accuracy turned out to be inflated by overlap between training and "
@@ -70,21 +71,21 @@ def ch1():
               "[@cbm] and knowledge distillation [@hinton]."),
         ("h2", "Contributions"),
         ("bul", [
-            "**A leak-free, reproducible evaluation protocol**: official FF++ and Celeb-DF splits, automated overlap tests, "
-            "model selection on FF++ validation only, and video-level metrics from a single evaluation script, with every "
-            "run logged with its code commit and seed.",
-            "**A recipe-supervised concept bottleneck**: self-blended forgeries record how they were made, and these "
-            "records label ten forensic concepts. The real/fake decision is a weighted sum of the concept scores, so the "
-            "explanation is part of the computation and needs no manual annotation.",
+            "**An evaluation protocol we can defend.** We use the official FF++ and Celeb-DF splits, a test script that "
+            "fails if any source video appears on both sides, model choice on FF++ validation only, and one script "
+            "for all video-level numbers. Each run is logged with its commit and seed.",
+            "**Concepts labelled for free.** When we blend a fake face ourselves we know exactly what we did to it "
+            "(which region, how much blur, what colour shift). Those notes become labels for ten forensic concepts, "
+            "and the real/fake logit is a weighted sum of the concept scores. No one had to annotate anything by hand.",
             "**A generalisable teacher**: a frozen CLIP ViT-L/14 [@clip] adapted with LoRA [@lora], fused through a learned "
             "gate with a JPEG-aligned DCT frequency branch.",
             "**Explanation-preserving, compression-robust distillation** into a 4.7 M-parameter EfficientNet-B0 [@efficientnet] "
             "student that sees only degraded frames and runs on a CPU.",
-            "**A controlled comparison study** of 17 model configurations, most with three random seeds, covering "
-            "cross-dataset accuracy, compression robustness, efficiency and explanation quality. Negative results are "
-            "reported as well as positive ones.",
-            "**A plain-language web application** that shows a verdict, the clues behind it and what the user can do next, "
-            "with every technical view available on demand.",
+            "**17 trained configurations**, most run with three seeds, each compared with the model it was derived "
+            "from on unseen data, compression, speed and explanation quality. Ideas that did not work are in the "
+            "report too.",
+            "**A web app for non-experts.** It answers in plain words, lists the clues and suggests next steps; the "
+            "scores and maps are one click away for anyone who wants them.",
         ]),
     ]
 
@@ -93,37 +94,36 @@ def ch2():
     return [
         ("chapter", "Problem Definition"),
         ("h2", "Problem Statement"),
-        ("p", "Given a photograph or a short video that contains a human face, decide whether the face has been manipulated. "
-              "The system must work on videos from sources that were not used for training and on compressed or resized "
-              "uploads. It must explain its decision in terms that a non-expert can check and an expert can verify, and it "
-              "must be usable without specialised hardware."),
-        ("p", "Formally, let a video be a sequence of aligned face crops x_{1}, …, x_{T}. The task is to learn a function that "
-              "outputs a calibrated probability p ∈ [0, 1] that the video is fake, together with an explanation E. The "
-              "function is trained on a source distribution (FF++) and evaluated on target distributions (DFD, Celeb-DF) "
-              "that differ in actors, recording conditions and manipulation methods. E consists of named concept scores "
-              "and spatial maps that are part of the computation of p, not an approximation added afterwards."),
+        ("p", "Someone hands us a photo or a short clip with a face in it and asks: has this face been tampered with? "
+              "The clip may come from a camera, an actor or a forgery tool we never trained on, and it has probably been "
+              "compressed. Our answer has to say why, in words an ordinary user can follow and with evidence an analyst "
+              "can check, and it should run on a normal computer."),
+        ("p", "In symbols: a video is a sequence of aligned face crops x_{1}, …, x_{T}. We learn a function that returns "
+              "p ∈ [0, 1], the calibrated probability that the video is fake, and an explanation E. Training uses FF++ "
+              "only; testing uses DFD and Celeb-DF, which have other actors, other cameras and other forgery methods. E "
+              "is a set of named concept scores with their face maps, and p is computed from them, so E is not an "
+              "estimate made after the fact."),
         ("h2", "Objectives"),
         ("num", [
-            "Establish a leak-free training and evaluation protocol with automated checks, and quantify how much the "
-            "earlier protocol overstated accuracy.",
-            "Build a detector whose cross-dataset video AUC (mean of DFD and Celeb-DF) clearly exceeds that of a Swin-B "
-            "baseline trained under the same protocol.",
-            "Make every decision pass through named forensic concepts whose labels come from the training-data synthesis "
-            "itself, and measure how much of the decision the concepts explain.",
-            "Measure robustness to JPEG compression, downscaling and H.264 re-encoding, and design the model to degrade "
-            "gracefully.",
-            "Produce a model small enough for CPU inference (under 10 ms per face) that keeps as much accuracy and "
-            "explanation quality as possible.",
-            "Evaluate explanations quantitatively against ground-truth manipulation masks and against standard post-hoc "
-            "methods.",
+            "Fix the data split so no source video is shared between training and testing, check it automatically, "
+            "and find out how far the Phase-2 numbers were off.",
+            "Beat a Swin-B baseline, trained the same way, on cross-dataset video AUC (mean of DFD and Celeb-DF) by a "
+            "clear margin.",
+            "Route every verdict through named concepts labelled by our own forgery recipe, and report what fraction "
+            "of the score they account for.",
+            "Test the models under JPEG, downscaling and H.264, and build in features that survive compression.",
+            "Ship a student model under 10 ms per face on a CPU while losing as little accuracy and explanation "
+            "quality as we can.",
+            "Score the explanations against the true manipulation masks and compare them with Grad-CAM and similar "
+            "after-the-fact methods.",
             "Deliver a web application that presents results in plain language, with technical detail on demand.",
         ]),
         ("h2", "Research Questions and Hypotheses"),
         ("bul", [
             "**H1 (backbone).** A frozen CLIP backbone adapted with LoRA narrows the generalisation gap relative to a fully "
             "fine-tuned Swin-B.",
-            "**H2 (concepts).** Routing the decision through a concept bottleneck costs little or no cross-dataset accuracy "
-            "while making most of the decision explainable by named concepts.",
+            "**H2 (concepts).** Forcing the score through ten named concepts loses little or no cross-dataset accuracy, "
+            "and the concepts then account for most of the score.",
             "**H3 (frequency).** A block-DCT branch aligned with JPEG/H.264 helps more than a global FFT branch.",
             "**H4 (distillation).** A student distilled from the teacher on degraded inputs keeps more accuracy under "
             "compression, and agrees more closely with the teacher's explanations, than a student trained without a "
@@ -157,18 +157,14 @@ LIT = [
      "The authors defined a fixed split by source video and compared hand-crafted and learned detectors on face crops. "
      "An ImageNet-pretrained XceptionNet [@xception], fine-tuned on face crops, was the strongest model and became the "
      "standard baseline.",
-     "Accuracy is high on raw and lightly compressed video and drops noticeably at strong (c40) compression, which "
-     "shows the sensitivity of learned detectors to re-encoding.",
-     "FF++ supplies our training data and in-domain test set, and we use its official split. The benchmark measures only "
-     "in-domain performance, which motivates our cross-dataset protocol."),
+     "Scores are high on raw and c23 video but fall at c40, so heavy re-encoding already hurt detectors in 2019.",
+     "All our training data and the in-domain test set come from FF++, with its official split. The paper tests "
+     "only on FF++ itself, which is exactly the gap our cross-dataset tests look at."),
     ("celebdf", "Celeb-DF: A Large-Scale Challenging Dataset for DeepFake Forensics",
-     "Li et al. [@celebdf] observed that early deepfake datasets contained visible artefacts that made detection "
-     "artificially easy. They built Celeb-DF v2: 590 real celebrity interview videos, 300 additional real YouTube videos, "
-     "and 5,639 deepfakes made with an improved synthesis process.",
-     "The improved synthesis reduces colour mismatch, temporal flicker and low-resolution blending boundaries. The "
-     "dataset defines an official list of 518 test videos.",
-     "Detectors that performed well on earlier datasets scored much lower on Celeb-DF, and it became a standard "
-     "test of generalisation.",
+     "Li et al. [@celebdf] noticed that the fakes in older datasets were easy to spot by eye. Celeb-DF v2 has 590 real "
+     "celebrity interviews, 300 extra real YouTube clips and 5,639 fakes made with a cleaner face-swap pipeline.",
+     "Colour mismatch, flicker and blurry blend edges are much reduced. 518 videos form the official test list.",
+     "Models that looked strong on older data dropped sharply here, which is why most papers now report it.",
      "We never train on Celeb-DF; it is one of our two unseen test sets. Because all fakes come from one synthesis "
      "method, it tests transfer to one new method rather than to many."),
     ("facexray", "Face X-ray for More General Face Forgery Detection",
@@ -280,11 +276,11 @@ def ch3():
         ("p", "Several other works reviewed in earlier phases inform specific parts of the design. Temporal methods model "
               "inconsistencies between frames [@ciamarra], and prototype-based multimodal detectors combine audio and "
               "visual evidence [@pudd]; both are relevant to future multimodal extensions. Segmentation-based methods "
-              "localise diffusion-based inpainting [@diffseg]. Self-consistency learning [@lu_ssc] and invariant risk "
-              "minimisation [@irm] target generalisation. Surveys of deep-learning detection [@rama] and of explainable "
-              "detection [@mansoor] stress the difficulty of transfer to real-world data and the need for faithful "
-              "explanations. Image-level pipelines such as DeepSight [@deepsight], which combines CNN features with gradient-boosted "
-              "classifiers, show that well-tuned conventional classifiers remain strong in-domain baselines."),
+              "localise diffusion-based inpainting [@diffseg]. For transfer to new data, Lu et al. learn self-consistency "
+              "[@lu_ssc] and Arjovsky et al. propose invariant risk minimisation [@irm]. Two surveys, one on deep "
+              "detectors [@rama] and one on explainable ones [@mansoor], both list real-world transfer and trustworthy "
+              "explanations as open problems. DeepSight [@deepsight] pairs CNN features with gradient boosting and "
+              "is a reminder that a carefully tuned classical pipeline is hard to beat on in-domain data."),
         ("h2", "Summary of the Literature"),
         ("tab", "lit", "Summary of the reviewed work and what this project takes from it.",
          ["Work", "Main idea", "Limitation for our goals", "Used in GRACE"],
@@ -303,14 +299,14 @@ def ch3():
          [3.4, 4.6, 4.4, 4.6]),
         ("h2", "Research Gaps Addressed"),
         ("bul", [
-            "**Generalisation under a verified protocol.** Many reported results mix training and test data or select "
-            "models on test data. We enforce separation with automated tests and select only on FF++ validation.",
-            "**Explanations that are part of the decision.** Post-hoc heatmaps are not guaranteed to be faithful, and "
-            "concept models need costly labels. We obtain concept labels from the forgery synthesis itself.",
-            "**Robust and light deployment.** Strong detectors are large and sensitive to compression. We distil both "
-            "the decision and the explanation into a small student trained on degraded frames.",
-            "**Honest comparison.** Each design element is tested against its parent model, with several seeds where it "
-            "matters, and negative results are reported.",
+            "**Checked splits.** Our own Phase-2 result leaked test videos into training, and we are not the only ones. "
+            "A test now fails the build if a source video crosses the split, and we pick models on FF++ validation only.",
+            "**Explanations the score depends on.** A heatmap drawn afterwards may not match what the model did, and "
+            "concept models usually need hand labels. Our labels come from the blending recipe.",
+            "**Small and robust.** Big detectors are slow and break under compression. The student learns the score "
+            "and the concept maps from the teacher, using only degraded frames.",
+            "**Fair comparison.** Every change is measured against the model it came from, with three seeds where "
+            "the gap is small, and failed ideas are reported.",
         ]),
     ]
     return out

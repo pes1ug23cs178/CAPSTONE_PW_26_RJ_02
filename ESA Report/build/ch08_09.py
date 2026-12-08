@@ -84,9 +84,9 @@ def ch8():
         ("eq", "share", "share = Var[wᵀσ(c)] / Var[ℓ]"),
         ("h2", "Frequency Branch and Gated Fusion"),
         ("p", "For the luminance channel Y, each 8 × 8 block B is transformed with the orthonormal DCT-II matrix D "
-              "(Equation {eq:dct}). The coefficients are log-compressed, standardised per channel and encoded into "
-              "h_{f} ∈ ℝ^{256}. With projections p_{c} = W_{c}·h_{cls} and p_{f} = W_{f}·h_{f}, the fused feature is computed with a "
-              "learned gate (Equation {eq:gate})."),
+              "(Equation {eq:dct}). We take log(1 + |C|), normalise each of the 64 channels and let a small CNN turn "
+              "the result into h_{f} ∈ ℝ^{256}. After the projections p_{c} = W_{c}·h_{cls} and p_{f} = W_{f}·h_{f}, a learned "
+              "gate mixes the two (Equation {eq:gate})."),
         ("eq", "dct", "C = D · B · Dᵀ,    log(1 + |C|)"),
         ("eq", "gate", "g = σ(W_{g}[p_{c} ; p_{f}]),    z = LN(g ⊙ p_{c} + (1 − g) ⊙ p_{f})"),
         ("h2", "Domain Alignment (Ablations)"),
@@ -129,9 +129,9 @@ def ch8():
               "against its recipe label, and teacher–student agreement (Spearman correlation of concept scores and IoU "
               "of maps)."),
         ("h2", "Experiment Plan"),
-        ("p", "Table {tab:matrix} lists the models. Each row differs from its parent by one component, so every comparison "
-              "isolates one design decision. The final teacher, the Swin-B baseline, all three students and the extra "
-              "experiments X1 and D2 were trained with three random seeds (42, 1 and 2)."),
+        ("p", "The full list of models is Table {tab:matrix}. We changed one thing at a time: every row has a parent "
+              "row that differs in a single part, and comparing the two answers one design question. Seeds 42, 1 and 2 "
+              "were used for the final teacher F1, the Swin-B baseline B1, all three students, X1 and D2."),
         ("tab", "matrix", "Experiment matrix. All models are trained on FF++ unless stated.",
          ["ID", "Model", "Question answered"],
          [["B1", "Swin-B", "Generalisation of the Phase-2 backbone under the new protocol"],
@@ -276,21 +276,20 @@ def ch9():
           ["Augmentation", "flip, colour jitter, JPEG 60–100, blur", "same", "degradation only (JPEG 20–60, resampling)"]],
          [3.4, 5.4, 3.8, 4.4]),
         ("h2", "Pseudocode of the Main Algorithms"),
-        ("p", "Algorithms {alg:alg_split} to {alg:alg_app} give the main procedures in pseudocode. They follow the "
-              "implementation in the repository closely; helper functions are named after the corresponding functions in "
-              "the code."),
+        ("p", "The pseudocode in Algorithms {alg:alg_split} to {alg:alg_app} is cut down from the real code, and the "
+              "helper names match the function names in the repository so the two can be read side by side."),
     ]
     for lab, title, lines in ALGS:
         out.append(("alg", lab, title, lines))
     out += [
         ("h2", "Testing and Validation of the Implementation"),
-        ("p", "The implementation was tested at four levels. Unit tests cover the split rules, tensor shapes, the "
-              "self-blending engine, the concept and decision layers, the DCT branch (a constant image must produce only "
-              "a DC coefficient), the student, the degradations, the video cues and the head-pose filter. Sanity runs "
-              "checked that a model can over-fit 32 images, that a reloaded checkpoint reproduces the trainer's "
-              "validation AUC exactly, and that random scores give an AUC near 0.5. The distillation cache is checked "
-              "against fresh forward passes, and the ONNX export against PyTorch. Finally, the application was tested "
-              "through its API and in a real browser."),
+        ("p", "Testing happened at four levels. The unit tests go through the split rules, tensor shapes, the "
+              "self-blending code, the concept and decision layers, the student, the degradations, the video cues and the "
+              "head-pose filter. A simple one feeds the DCT branch a flat grey image: anything other than a lone "
+              "DC coefficient is a bug. Before long runs we did sanity checks. Can the model memorise 32 images? Does a "
+              "reloaded checkpoint give exactly the validation AUC the trainer printed? Do random scores land near 0.5? "
+              "The teacher cache was compared with fresh forward passes and the ONNX student with the PyTorch one. Last, "
+              "we tested the app through its API and by clicking through it in a browser."),
         ("tab", "tests", "Automated tests and their results.",
          ["Test group", "What is checked", "Result"],
          [["Split tests (6)", "No shared video, source ID or identity; files exist; no frames/ paths", "Pass"],

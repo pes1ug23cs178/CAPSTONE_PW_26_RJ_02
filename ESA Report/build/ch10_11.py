@@ -169,17 +169,17 @@ def ch10():
               "tables show the mean ± standard deviation over seeds. " + cdf_note()),
         ("h2", "Main Results"),
         ("p", "Table {tab:main} gives the video AUC of every model. All models are close to perfect in-domain (FF++ "
-              "test), so the differences that matter are in the cross-dataset columns. Frame-level AUCs (in "
-              "results/tables.md) are lower throughout, because single frames are noisier than video averages."),
+              "test), so we mostly look at the cross-dataset columns. Per-frame AUCs, kept in results/tables.md, are lower "
+              "across the board; one frame is a noisy witness compared with an average over 32."),
         ("tab", "main", "Video AUC of all models (mean ± std over seeds where available).", main[0], main[1:],
          [6.8, 2.5, 2.5, 2.6, 2.6]),
-        ("p", f"Replacing the fully fine-tuned Swin-B (B1, cross-dataset {b1x:.3f}) with a frozen CLIP backbone adapted with "
-              f"LoRA (C1, {c1x:.3f}) gives the largest single improvement. Adding the concept bottleneck (G1, {g1x:.3f}) "
-              f"and the DCT branch with gated fusion (G2, {g2x:.3f}) improves it further. G2 is the best single model "
-              f"on this metric. The final teacher F1 ({f1x:.3f}) trades part of that gain for a decision that is about "
-              f"80% explained by concepts (Section 10.3), and it remains well ahead of the baseline. Patch-level "
-              f"domain alignment (F2, {f2x:.3f}) failed: the domain loss removed the patch information the concepts "
-              f"depend on, and the concept share fell to zero."),
+        ("p", f"The biggest jump came from the backbone. Swapping the fully fine-tuned Swin-B (B1, cross-dataset "
+              f"{b1x:.3f}) for frozen CLIP with LoRA (C1) took us to {c1x:.3f}. The concept head added a little more "
+              f"(G1, {g1x:.3f}) and so did the DCT branch with the gate (G2, {g2x:.3f}); on this one number G2 is our "
+              f"best model. F1 scores {f1x:.3f}. It gives some of that back because its residual is held down hard, so "
+              f"that the concepts carry about 80% of the score (Section 10.3), and it is still far above B1. F2 is the "
+              f"clear failure at {f2x:.3f}. Its patch-level domain loss wiped out the patch detail the concepts read, "
+              f"and the concept share dropped to zero."),
         ("fig", "roc", RES / "fig_roc_celebdf_test.png", "Video-level ROC curves on Celeb-DF v2 (seed 42 runs).", 10.5),
         ("h2", "Ablation: Effect of Each Component"),
         ("p", "Table {tab:ablation} isolates each design step; every row changes one component of the row above (G2-fft "
@@ -187,12 +187,12 @@ def ch10():
         ("tab", "ablation", "Ablation of the teacher (cross-dataset video AUC).", abl[0], abl[1:], [7.6, 2.8, 3.0, 3.6]),
         ("bul", [
             f"**Self-blended images** (C1 → C2) lowered the cross-dataset AUC slightly ({c1x:.3f} → {c2x:.3f}). DFD "
-            f"improved but Celeb-DF dropped, so SBI on its own did not help this backbone. SBI is still needed, because "
-            f"it provides the concept labels.",
-            f"**The concept bottleneck** (C2 → G1) raised it ({c2x:.3f} → {g1x:.3f}). Interpretability did not cost "
-            f"accuracy; it acted as a useful structural prior.",
+            f"went up and Celeb-DF went down. With this backbone, self-blends add nothing by themselves; we keep them "
+            f"because without them there are no concept labels.",
+            f"**The concept bottleneck** (C2 → G1) raised it ({c2x:.3f} → {g1x:.3f}). So the concepts did not cost "
+            f"us accuracy here. If anything, telling the model what to look for seems to have helped.",
             f"**The DCT branch** (G1 → G2) helped ({g1x:.3f} → {g2x:.3f}), while the global **FFT branch** hurt "
-            f"({g1x:.3f} → {gfx:.3f}). A transform aligned with the codec is the better choice (H3).",
+            f"({g1x:.3f} → {gfx:.3f}). Using the same 8 × 8 DCT as the codec is what made the difference (H3).",
             f"**DANN on z** (G2/G2-fft → G3) did not help ({g3x:.3f}), and removing the concepts from G3 (A3, "
             f"{a3x:.3f}) lowered the AUC, again showing that the bottleneck is not a cost.",
             f"**Residual penalty 10⁻²** (G2 → F1): G1 and G2 explained only about a quarter of their decisions through "
@@ -203,18 +203,18 @@ def ch10():
         ("p", "Table {tab:robust} and Figure {fig:robfig} show cross-dataset AUC under degradations."),
         ("tab", "robust", "Cross-dataset video AUC under degradations.", robt[0], robt[1:], [6.6, 2.6, 2.6, 2.6, 2.6]),
         ("fig", "robfig", RES / "fig_robustness_celebdf_test.png", "Celeb-DF video AUC against JPEG quality, downscaling factor and H.264 CRF.", 16.5),
-        ("p", f"The CLIP-based teacher with the DCT branch is much more robust than the Swin-B baseline. At JPEG quality "
-              f"30, F1 keeps {rob('F1', 'jpeg:30'):.3f}, against {rob('B1', 'jpeg:30'):.3f} for B1 and "
-              f"{rob('C1', 'jpeg:30'):.3f} for C1 without the frequency branch. Under downscaling to a quarter the "
-              f"picture is the same. Strong H.264 re-encoding (CRF 40) remains hard for every model "
-              f"({rob('F1', 'h264:40'):.3f} for F1, {rob('B1', 'h264:40'):.3f} for B1), because it removes most "
-              f"fine detail and adds blocking artefacts of its own. This is the main robustness limitation."),
+        ("p", f"JPEG is where F1 pulls away. At quality 30 it still has {rob('F1', 'jpeg:30'):.3f}, while B1 falls to "
+              f"{rob('B1', 'jpeg:30'):.3f} and C1, which has no DCT branch, to {rob('C1', 'jpeg:30'):.3f}. Shrinking "
+              f"the frame to a quarter gives the same ordering. H.264 at CRF 40 is another story: F1 gets "
+              f"{rob('F1', 'h264:40'):.3f} and B1 {rob('B1', 'h264:40'):.3f}. At that setting the codec throws away "
+              f"most of the fine detail and paints its own block edges over the face, and none of our models copes "
+              f"well. We count this as the weakest point of the work."),
         ("h2", "Final Model Selection and Seed Variability"),
-        ("p", f"The selection rule of Section 8.8 chose F1 over F2 on validation data alone (score 0.961 against 0.817). "
+        ("p", f"We picked F1 over F2 with the rule of Section 8.8, using validation data only (0.961 against 0.817). "
               f"Over three seeds, F1 reached {R.auc('F1', 'FF++ test')} on FF++, {R.auc('F1', 'DFD')} on DFD and "
               f"{R.auc('F1', 'Celeb-DF')} on Celeb-DF. B1, also with three seeds, reached {R.auc('B1', 'DFD')} and "
-              f"{R.auc('B1', 'Celeb-DF')}. F1 is clearly ahead on DFD. On Celeb-DF the two are within about one standard "
-              f"deviation, which shows why several seeds are needed before drawing conclusions about Celeb-DF."),
+              f"{R.auc('B1', 'Celeb-DF')}. On DFD the gap is large. On Celeb-DF it is about one standard deviation, and "
+              f"with a single seed we could easily have drawn the wrong conclusion either way."),
         ("h2", "Students and Efficiency"),
         ("tab", "students", "Efficiency and cross-dataset accuracy of the teacher, the baseline and the students.", stud[0],
          stud[1:], [3.4, 1.4, 1.4, 1.6, 1.6, 2.0, 2.0, 1.8, 1.8]),
@@ -268,14 +268,14 @@ def ch10():
         ("tab", "extra", "Extra experiments (video AUC; mean ± std over seeds).",
          ["Model", "FF++ test", "DFD", "Celeb-DF", "Seeds"], _extra_rows(), [7.0, 2.6, 2.6, 2.8, 2.0]),
         ("bul", [
-            f"**More diverse labelled data helps most.** Training the F1 recipe on FF++ and DFD (X1) raised Celeb-DF "
-            f"AUC from {f1c:.3f} to {x1c:.3f}, the largest improvement in the study. Table {{tab:x1rob}} shows that "
-            f"this gain holds under every degradation.",
+            f"**More kinds of labelled data beat every model change.** Same F1 recipe, but trained on FF++ plus DFD "
+            f"(X1): Celeb-DF went from {f1c:.3f} to {x1c:.3f}. Nothing else we tried moved it that far, and Table "
+            f"{{tab:x1rob}} shows the gain survives every degradation.",
             f"**Unsupervised adaptation to the target did not help.** D2 adapted to unlabelled Celeb-DF videos that "
             f"were not in the test set and reached {d2c:.3f} on Celeb-DF, below F1.",
-            f"**A better teacher alone does not make a better student.** A student taught by X1 but trained on FF++ "
-            f"data only (S3x, {s3xc:.3f}) is no better than one taught by F1 (S3, {s3c:.3f}). Giving the student "
-            f"the DFD data itself (S0x, {s0xc:.3f}) does help, compared with S0 ({s0c:.3f}).",
+            f"**The student needs the data, not just the teacher.** Learning from X1 while seeing only FF++ faces "
+            f"(S3x, {s3xc:.3f}) gave nothing over learning from F1 (S3, {s3c:.3f}). Showing the student the DFD "
+            f"faces themselves did help: S0x reached {s0xc:.3f} against {s0c:.3f} for S0.",
         ]),
         ("tab", "x1rob", "Celeb-DF video AUC of F1 and X1 under degradations (three seeds each).",
          ["Condition", "F1 (FF++)", "X1 (FF++ + DFD)", "Difference"], _x1_robustness(), [5.0, 4.0, 4.0, 4.0]),
@@ -288,11 +288,11 @@ def ch10():
         ("tab", "leak", "A Phase-2 checkpoint: its reported (leaky) validation accuracy and its scores on the leak-free splits.",
          leak[0], leak[1:], [2.0, 3.0, 3.0, 2.8, 2.6, 3.6]),
         ("h2", "Training on the Full FF++ Release"),
-        ("p", "Near the end of the project the complete FF++ c23 release became available: 720 training videos for the "
-              "real class and for each of five manipulation methods, including NeuralTextures [@neuraltextures] and "
-              "FaceShifter [@faceshifter], which the earlier copy did not have. Section 10.9 had already pointed to "
-              "training data as the strongest lever, so five recipes were trained again on the full release with "
-              "three seeds each (B1, C1, C2, F1 and F1h). Nothing but the data changed. Each batch keeps the earlier "
+        ("p", "Late in the project we got hold of the complete FF++ c23 release. It has 720 training videos for real "
+              "faces and for each of five forgery methods, two of which, NeuralTextures [@neuraltextures] and "
+              "FaceShifter [@faceshifter], were missing from our earlier copy. After X1 (Section 10.9) we already "
+              "suspected data mattered most, so we retrained B1, C1, C2, F1 and F1h on it, three seeds each, with "
+              "the code and settings left exactly as they were. Each batch keeps the earlier "
               "proportions of real faces, self-blends and forgeries, and the forgery part is shared equally among the "
               "five methods. A third unseen test set was added at the same time: DeeperForensics-1.0 (DFO) [@dfo]. "
               "Its fakes place new faces on FF++ videos, so only the 140 fakes made on FF++ test videos are used, "
@@ -330,15 +330,14 @@ def ch10():
               f"{_pair('F1h-full - F1-full', 'cross', 'h26434')} over F1-full at CRF 34. Most videos shared online are "
               f"H.264 files, so F1h-full was chosen for the application even though it gives up about 0.01 on clean "
               f"video."),
-        ("p", f"The new students improve on the old ones on clean video: S3fh gains {_pair('S3fh - S3')} cross-dataset "
-              f"AUC over S3 and {_pair('S3fh - S3', 'dfo')} on DFO. They remain far below their teachers "
-              f"({_fcross('s3fh_kd_f1hfull_h264'):.3f} against {_fcross('f1h_grace_dct_h264_full'):.3f}), and S3f is "
-              f"less robust than S3 to H.264 and downscaling, which is why the application uses S3fh. The overall lesson "
-              f"of the extra experiments is confirmed: what the models are trained on matters more than how they are "
-              f"built, and the concept bottleneck should be valued for its explanations and its robustness rather than "
-              f"for clean accuracy."),
+        ("p", f"The retrained students are better on clean video. S3fh beats S3 by {_pair('S3fh - S3')} cross-dataset "
+              f"AUC and by {_pair('S3fh - S3', 'dfo')} on DFO. The gap to the teacher is still wide "
+              f"({_fcross('s3fh_kd_f1hfull_h264'):.3f} against {_fcross('f1h_grace_dct_h264_full'):.3f}). S3f, "
+              f"oddly, handles H.264 and downscaling worse than the old S3, so the app ships S3fh. The full-data runs "
+              f"tell the same story as X1. Data moved the numbers more than architecture did, and on clean video the "
+              f"concept head earns its place through its explanations and its robustness, not through a higher AUC."),
         ("h2", "Application Evaluation"),
-        ("p", "The application went through three kinds of tests. The web server has 18 automated tests that cover a full "
+        ("p", "We tested the app in three ways. On the server side, 18 automated tests run a full "
               "check, wrong and oversized files, a full queue, one running check per visitor, the rate limit, cancelling, "
               "the time limit and the expiry of results. A browser test drives the page in Microsoft Edge and passes all "
               "21 of its checks, from the progress card to the phone layout. A load test with eight visitors at once "
@@ -369,17 +368,17 @@ def ch10():
               "the final application."),
         ("p", "The free Hugging Face plan no longer runs application servers, so the public version became a static "
               "page that runs the Quick check (S3fh) in the visitor's browser with ONNX Runtime Web [@onnxruntime]. "
-              "The Careful check is too large for a browser and stays in the lab version. The browser finds faces "
-              "with the MediaPipe face landmarker [@mediapipe] instead of the SFD detector used in training, so its "
-              "landmark box was mapped onto the SFD box with a linear fit on 365 frames from 61 test videos. The fitted "
+              "The Careful check (a teacher of about 300 M parameters) would not fit, so it is lab-only. In the browser we "
+              "cannot run the SFD face detector we trained with, so the page uses MediaPipe's face landmarker "
+              "[@mediapipe]. Its box is a different shape, and we fitted a linear map from it to the SFD box on 365 "
+              "frames from 61 test videos. The fitted "
               "crop side is within 2.9% of the training crop for the median frame, and the eye-levelling angle is "
               "within half a degree. When MediaPipe finds no face in the whole frame, which happens with small faces "
               "in wide shots, the page searches overlapping tiles of the frame. The same steps, repeated in Python on "
               "the 110 test videos, give video scores that correlate with the server's at 0.997 (AUC 0.929 against "
-              "0.931). The page itself, run in Microsoft Edge on all 110 videos, agrees with the server at 0.985 "
-              "(AUC 0.908 against 0.931, mean difference 0.031). The "
-              "page loads its 25 MB of model files once and then checks a 10-second video in about 2.5 seconds on a "
-              "desktop computer."),
+              "0.931). Running the real page in Edge on all 110 videos, agreement with the server is a bit lower, 0.985, with "
+              "AUC 0.908 against 0.931 and a mean score gap of 0.031. The first visit downloads 25 MB of model files; "
+              "after that a 10-second clip takes about 2.5 seconds on a desktop."),
         ("fig", "apptech", FIG / "app_tech.png", "Technical-details panel: score of each face, concept contributions, suspicious faces with a chosen concept map, and the switch-off test.", 14.5),
         ("h2", "Discussion"),
         ("tab", "hyp", "Outcome of the hypotheses of Section 2.3.",
@@ -389,15 +388,15 @@ def ch10():
           ["H3: DCT better than FFT", f"G2 {g2x:.3f} vs G2-fft {gfx:.3f}; F1 robust at JPEG 30", "Confirmed"],
           ["H4: Distillation helps the student", f"Clean: S0 {s0x:.3f}, S3 {s3x:.3f}; explanation agreement S3 > S0", "Partly: explanations yes, accuracy no"]],
          [5.2, 7.8, 4.0]),
-        ("p", "Four lessons stand out. First, the evaluation protocol mattered more than any model change: the Phase-2 "
-              "numbers were inflated by leakage, and only a strict protocol makes the comparisons above meaningful. "
-              "Second, the strongest generalisation came from the backbone (CLIP with LoRA) and from data diversity "
-              "(X1 and the full FF++ release), not from adversarial domain alignment, which was neutral or harmful in "
-              "all five variants tried. "
-              "Third, a concept bottleneck can be made both accurate and genuinely explanatory, provided the residual "
-              "path is penalised strongly enough. Fourth, the claims that did not survive (distillation improving "
-              "accuracy, patch-level DANN, unsupervised adaptation) were found only because every important comparison "
-              "was repeated with several seeds."),
+        ("p", "Looking back, the protocol fix changed our numbers more than any model did. Phase 2 looked excellent "
+              "only because of leakage, and none of the comparisons in this chapter would mean much without the strict "
+              "split. Transfer to new data came from two places, the CLIP backbone and more varied training data (X1, "
+              "then full FF++). Adversarial domain alignment never helped; we tried it five ways and it was flat or "
+              "worse every time. The concept bottleneck turned out to be compatible with good accuracy, but only "
+              "after we penalised the residual hard; before that, the model quietly routed most of its decision "
+              "around the concepts. And several of our early wins (distillation improving accuracy, patch-level DANN, "
+              "unsupervised adaptation) vanished once we reran them with more seeds, which is the main reason we "
+              "kept paying for three seeds."),
         ("h2", "Comparison with Published Methods"),
         ("p", "Published results use different training data and preprocessing (for example the full FF++ with all "
               "manipulation methods), so their numbers are not directly comparable with ours. Table {tab:published} "
@@ -428,35 +427,33 @@ def ch11():
               "high accuracy came from train/validation leakage, and with a strict protocol that enforces separation by "
               "automated tests. On this foundation GRACE was built. It combines a frozen CLIP ViT-L/14 adapted with "
               "LoRA, a JPEG-aligned DCT branch with gated fusion, and a concept bottleneck whose ten concepts are labelled "
-              "automatically by the recipe of self-blended training forgeries. Its decision is a weighted sum of named "
-              "concepts, so the explanation is the computation."),
+              "automatically by the recipe of self-blended training forgeries. Its score is a weighted sum of named "
+              "concepts, which means the explanation shown to the user is the same arithmetic that made the decision."),
         ("p", f"Trained only on FF++, the final teacher reached a cross-dataset video AUC of {f1x:.3f} against {b1x:.3f} "
               f"for the Swin-B baseline, kept its accuracy under strong JPEG compression and downscaling, and localised "
               f"manipulated regions far better than Grad-CAM or attention rollout. A 4.7 M-parameter student runs in "
-              f"about 4 ms per face on a CPU and inherits the teacher's explanations. A further experiment showed that "
-              f"adding a second labelled source (DFD) raises Celeb-DF AUC to {x1c:.3f}, more than any architectural "
-              f"change, and retraining on the full FF++ release raised the Celeb-DF AUC of every model. With full "
-              f"data, plain CLIP with LoRA matches the concept model on clean video, while the H.264-trained concept "
-              f"model (F1h-full) is the most robust to video compression and the best on DeeperForensics-1.0. The "
-              f"system is delivered as a plain-language web application: a lab server with both checks, and a public "
-              f"page on a free Hugging Face Space where the Quick check runs inside the visitor's browser, so the file "
-              f"never leaves the device. The full technical evidence is available on demand, and 260 automated tests "
-              f"stand behind the code."),
+              f"about 4 ms per face on a CPU and inherits the teacher's explanations. Adding DFD as a second training "
+              f"source pushed Celeb-DF to {x1c:.3f}, more than any change to the network, and the full FF++ release "
+              f"lifted Celeb-DF for all five models we retrained. On full data and clean video, plain CLIP with LoRA "
+              f"is as good as the concept model. Under compression the H.264-trained concept model (F1h-full) holds up "
+              f"best, and it also leads on DeeperForensics-1.0. The lab server offers both checks, "
+              f"and a free Hugging Face Space runs the Quick check in the visitor's own browser, so the file is never "
+              f"uploaded anywhere. The code is covered by 260 automated tests."),
         ("h2", "Utility of the Work"),
         ("bul", [
-            "**Media verification and journalism:** a quick, explained first opinion on a suspicious clip, with a "
-            "report that records the exact file analysed.",
-            "**Digital forensics:** concept scores, maps, the switch-off test and nearest training examples give an "
-            "analyst evidence to examine, not just a score.",
-            "**Education and awareness:** the plain-language clues teach users what face manipulations look like.",
-            "**Research:** the leak-free protocol, the experiment queue and the result scripts form a reusable "
-            "test bench for new detectors.",
+            "**Newsrooms:** a fact-checker gets a first read on a viral clip in seconds, with reasons, and a saved "
+            "report tied to that exact file by its hash.",
+            "**Forensic work:** an analyst can open the concept maps, switch clues off and look at the nearest "
+            "training faces instead of trusting a single number.",
+            "**Teaching:** the clue cards are a quick way to show students what a face swap gets wrong.",
+            "**Research:** another team can drop a new detector into our splits, queue and scripts and get "
+            "comparable numbers without rebuilding the setup.",
         ]),
         ("h2", "Limitations"),
         ("bul", [
-            "Most of the study used a reduced FF++ copy; the full release was used only for the five main recipes "
-            "and the students. The three unseen test sets contain face swaps and reenactments that predate "
-            "diffusion-based face synthesis.",
+            "Most experiments ran on our partial FF++ copy; only the five main recipes and the students were redone "
+            "on the full release. All three unseen test sets are older than diffusion-based face generation, so "
+            "we do not know how GRACE does on those fakes.",
             "Strong H.264 re-encoding (CRF 40) still lowers cross-dataset AUC to about 0.72 even for the best model.",
             "The verdict limits of the application are chosen on DFD; real videos from new sources still receive "
             "higher scores than real FF++ videos, so some real videos are reported as 'likely fake'.",
@@ -478,9 +475,10 @@ def ch11():
             "forgeries; train students with diverse labelled data, which the extra experiments showed to be the "
             "most effective lever.",
             "**Better robustness to video codecs:** train with H.264 re-encoding and codec-aware frequency features.",
-            "**Explanations and calibration:** replace the unlearnable concept, add concepts for diffusion artefacts, "
-            "fit the verdict limits on a more varied pool of real videos, and run a user study of the interface.",
-            "**Fairness and security:** measure error rates across demographic groups and test robustness to "
-            "adversarial perturbations.",
+            "**Explanations and calibration:** drop or redefine the concept the model could not learn, add concepts "
+            "for diffusion artefacts, set the verdict limits on a wider mix of real videos, and put the interface "
+            "in front of real users.",
+            "**Fairness and security:** break the error rates down by age, gender and skin tone, and see how easily "
+            "small adversarial changes flip the verdict.",
         ]),
     ]

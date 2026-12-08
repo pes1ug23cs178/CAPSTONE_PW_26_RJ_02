@@ -126,8 +126,8 @@ def appendix_b():
     return [
         ("unnumbered", "Appendix B: User Manual", "B"),
         ("h2", "Using the Online Version"),
-        ("p", "Open https://huggingface.co/spaces/grace-cap/grace-deepfake-check in a recent web browser (Chrome, "
-              "Edge, Firefox or Safari). Nothing needs to be installed. On the first visit the page downloads about "
+        ("p", "Go to https://huggingface.co/spaces/grace-cap/grace-deepfake-check. Any up-to-date Chrome, Edge, Firefox "
+              "or Safari will do, and there is nothing to install. On the first visit the page downloads about "
               "25 MB of model files; the check itself runs on your own computer or phone, and your file is never "
               "uploaded. The public page offers the Quick check only. The page looks like Figure {fig:empty}."),
         ("h2", "Running It on a Lab Computer"),
@@ -143,21 +143,22 @@ def appendix_b():
         ("num", [
             "Drag a photo (JPG, PNG, WEBP) or a video (MP4, MOV or WEBM online; also AVI and MKV in the lab, up to "
             "200 MB) into the upload area, or click it to choose a file.",
-            "Choose the type of check. **Careful check (recommended)** uses the most accurate model and needs a GPU; "
-            "**Quick check** runs on any computer but makes more mistakes.",
-            "Click **Check this file**. The page shows the upload, then your place in line if others are waiting, "
-            "then the current step ('Finding faces · 12 of 32'). In the lab a video takes a few seconds; on the free "
-            "online host a Careful check takes longer. **Cancel** stops the check.",
-            "Read the verdict card: *Likely fake*, *Can't tell* or *Looks real*, with the 'How sure are we?' scale and "
-            "the number of face views used.",
-            "Read the clue cards under 'Why we think so'. The orange glow shows where on the face each clue was found.",
-            "Use **Save this result** to download a report, or **Check another file** to start again.",
+            "Pick a check. In the lab you can choose the **Careful check**, our best model, which needs the GPU. "
+            "The **Quick check** works on any computer and is the only one online; it is faster but wrong more often.",
+            "Press **Check this file**. You will see the upload bar, your place in the queue if someone else is "
+            "ahead of you, and then what the server is doing ('Finding faces · 12 of 32'). A short video is done in "
+            "a few seconds. **Cancel** stops it at any point.",
+            "The verdict says *Likely fake*, *Can't tell* or *Looks real*. Under it are the 'How sure are we?' bar "
+            "and how many face views were used.",
+            "'Why we think so' lists the clues. Each one glows orange on the part of the face where it was found.",
+            "**Save this result** downloads a report; **Check another file** clears the page.",
         ]),
         ("h2", "Technical Details for Experts"),
-        ("p", "Open 'Show technical details' to see the score and the model used, the "
-              "score of every face over time, the concept maps of the most suspicious faces (choose the concept and the "
-              "overlay opacity), the contribution of each concept, a switch-off test that re-scores the video with chosen "
-              "concepts removed, and the full HTML report with the file's SHA-256 hash. In the lab version the three "
+        ("p", "Click 'Show technical details' for the numbers. You get the raw score and which model produced it, a "
+              "timeline with one score per face, and the concept maps of the most suspicious faces, where you pick the "
+              "concept and how strongly it is overlaid. There is also a bar chart of what each concept contributed, a "
+              "switch-off test (tick some concepts, and the video is scored again without them), and the HTML report "
+              "with the file's SHA-256 hash. In the lab version the three "
               "most similar training faces are also shown; the online version hides them because the datasets may not "
               "be redistributed."),
         ("h2", "Troubleshooting"),
