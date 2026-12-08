@@ -168,10 +168,11 @@ LIT = [
      "We never train on Celeb-DF; it is one of our two unseen test sets. Because all fakes come from one synthesis "
      "method, it tests transfer to one new method rather than to many."),
     ("facexray", "Face X-ray for More General Face Forgery Detection",
-     "Li et al. [@facexray] argued that most face manipulations share one step: blending an altered face into a "
-     "background image. A detector that finds the blending boundary should therefore generalise across methods.",
-     "Training images are created by blending one real face into another, so no real forgeries are needed. The network "
-     "predicts a grey-scale boundary image (the 'X-ray') as well as the real/fake label.",
+     "Li et al. [@facexray] pointed out that, whatever tool makes the new face, it still has to be pasted into the "
+     "original frame at the end. Look for the seam of that paste, they reasoned, and the detector stops caring which "
+     "tool was used.",
+     "They make their own training fakes by pasting one real face onto another, so no forgery tool is needed at all. "
+     "Besides the label, the network draws the seam as a grey-scale picture, which they call the X-ray.",
      "Trained only on self-generated blends, the model generalised to unseen manipulations far better than classifiers "
      "trained on the forgeries themselves.",
      "We adopt the idea of synthesising training forgeries and of supervising a boundary map. Face X-ray's limitation "
@@ -197,27 +198,26 @@ LIT = [
      "This motivates our frozen CLIP backbone. UnivFD works on whole images, without adaptation or explanation; we add "
      "low-rank adaptation [@lora], a frequency branch and a concept bottleneck for face forgeries."),
     ("fa", "Forensics Adapter: Adapting CLIP for Generalisable Face Forgery Detection",
-     "Cui et al. [@fa] adapt CLIP to face-forgery detection with a small trainable adapter while keeping CLIP's general "
-     "knowledge intact.",
-     "The adapter interacts with the CLIP encoder and is trained to find blending-boundary traces specific to face "
-     "forgery, so that only a small number of parameters change.",
+     "Cui et al. [@fa] leave CLIP's weights alone and bolt a small trainable module onto it for face-forgery work.",
+     "The module exchanges features with the CLIP layers and is taught, with mask supervision, where a forged face "
+     "was stitched in. Only the module's few parameters are trained.",
      "The method reported strong cross-dataset results with few trainable parameters.",
      "We follow the same principle of parameter-efficient adaptation, using LoRA on CLIP's attention projections. Like "
      "most CLIP-based detectors, Forensics Adapter outputs a score with no named evidence."),
     ("ganin", "Domain-Adversarial Training of Neural Networks",
      "Ganin et al. [@ganin] introduced domain-adversarial training (DANN) for unsupervised domain adaptation. The aim is "
      "features that are useful for the task but uninformative about the domain.",
-     "A domain classifier is attached to the feature extractor through a gradient reversal layer. The extractor is "
-     "trained to minimise the task loss while maximising the domain classifier's loss.",
+     "A second head tries to guess the domain from the features. Between it and the feature extractor sits a layer "
+     "that flips the sign of the gradient, so the extractor learns the task while making that guess as hard as possible.",
      "DANN improved accuracy on target domains in several adaptation benchmarks.",
      "Our Phase-2 design used DANN, and Phase 3 tests it carefully under the leak-free protocol: with real faces as a "
      "domain, at feature level, at patch level and for unsupervised adaptation to Celeb-DF (Chapter 10). We combine it "
      "with a maximum mean discrepancy term [@mmd]."),
     ("cbm", "Concept Bottleneck Models",
-     "Koh et al. [@cbm] proposed models that first predict a set of human-understandable concepts and then predict the "
-     "label from those concepts alone.",
-     "The concept layer is supervised with concept annotations, and the label layer reads only the concepts. A user can "
-     "inspect the concepts and even correct them ('intervene') at test time.",
+     "Koh et al. [@cbm] split a classifier into two steps. The network must say which concepts a person would "
+     "recognise (in their X-ray example, things like bone spurs) before it is allowed to give a label.",
+     "Concept labels are needed for training, and the final layer sees nothing but the concept outputs. At test time "
+     "a doctor, say, can read the concepts, fix a wrong one by hand and watch the label change.",
      "Concept bottlenecks reached accuracy close to standard models while allowing explanation and intervention.",
      "We use a concept bottleneck for deepfake detection. Concept annotations are normally expensive, but in our design "
      "they come for free from the self-blending recipe. We add a small, penalised residual path so that accuracy is not "
@@ -242,10 +242,10 @@ LIT = [
      "our explanations come from concepts inside the model rather than from post-hoc heatmaps and a separate language "
      "model, and they run without a large model."),
     ("hinton", "Distilling the Knowledge in a Neural Network",
-     "Hinton et al. [@hinton] proposed knowledge distillation: training a small student network to match the softened "
-     "output distribution of a large teacher.",
-     "The teacher's logits are divided by a temperature T to produce soft targets, and the student minimises a weighted "
-     "sum of the usual loss and the divergence from these targets.",
+     "In knowledge distillation, Hinton et al. [@hinton] let a big model teach a small one. The small model copies the "
+     "big one's full set of class probabilities, not only its top answer.",
+     "Dividing the teacher's logits by a temperature T flattens those probabilities so that the near-misses carry "
+     "information. The student's loss mixes the ordinary label loss with how far it is from the flattened targets.",
      "Students trained this way recover much of the teacher's accuracy at a fraction of the cost.",
      "We extend distillation in two ways: the student sees degraded frames while the teacher sees clean ones, and the "
      "student also matches the teacher's features, concept scores and concept maps, so that explanations are "
